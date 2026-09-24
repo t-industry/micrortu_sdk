@@ -5,6 +5,10 @@
     "address_space": [
         { "name": "count", "ca": [1, 1], "ioa": [0, 0, 1], "ti": 13, "initial_value": 0.0 },
     ],
+    "doc": {
+        "count": { "desc": "counter output", "role": "CalculatedValue" },
+        "A5":    { "desc": "analog input A5" },
+    },
     "process_list": [
         {
             "name": "p1",

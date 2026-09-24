@@ -6,6 +6,11 @@
         { "name": "a", "ca": [1, 1], "ioa": [0, 0, 1], "ti": 1, "initial_value": 0.0 },
         { "name": "b", "ca": [1, 1], "ioa": [0, 0, 2], "ti": 1, "initial_value": 1.0 },
     ],
+    "doc": {
+        "a":  { "desc": "xor input, also receives the result" },
+        "b":  { "desc": "xor input" },
+        "A5": { "desc": "analog input A5" },
+    },
     "process_list": [
         {
             "name": "p1",
