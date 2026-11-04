@@ -20,8 +20,8 @@
                     "name": "flipper",
                     "type_id": "xor_1_1",
                     "port_binding": {
-                        "a": ["a", "b"],
-                        "y": "a",
+                        "a": [{ "name": "a" }, { "name": "b" }],
+                        "y": [{ "name": "a" }],
                     },
                 }
             ]
