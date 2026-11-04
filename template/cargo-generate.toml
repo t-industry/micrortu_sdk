@@ -26,8 +26,10 @@ ignore = ["Cargo.toml", "src", ".cargo", "project-wasm.json5"]
 prompt = "Enter target firmware_version"
 type = "string"
 regex = "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
-default = "0.17.0" # keep as the latest fw version
+default = "0.18.0" # keep as the latest fw version
 choices = [
+  "0.18.0",
+  "0.17.2",
   "0.17.0",
   "0.16.2",
   "0.16.1",
