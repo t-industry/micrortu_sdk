@@ -27,10 +27,9 @@ prompt = "Enter target firmware_version"
 type = "string"
 regex = "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
 default = "0.18.0" # keep as the latest fw version
+# Only versions the current micrortu_tool release can build: a project's
+# firmware must share the minor version of the tool's built-in loader and have
+# a patch no higher than it (micrortu_tool 0.2.x builds 0.18.0 only).
 choices = [
   "0.18.0",
-  "0.17.2",
-  "0.17.0",
-  "0.16.2",
-  "0.16.1",
 ]
