@@ -313,8 +313,17 @@ pub fn bindings(input: TokenStream, is_ports: bool) -> TokenStream {
             (false, true) => quote! { Some(&mut value[0]) },
             (false, false) => quote! { &mut value[0] },
         };
+        // an optional port left unbound has no elements: `None`, whatever its minimum
+        let (label, empty_optional) = if is_optional {
+            (
+                quote! { 'port: },
+                quote! { if len == 0 { break 'port None; } },
+            )
+        } else {
+            (quote! {}, quote! {})
+        };
 
-        parse_blocks.push(quote! {#name: {
+        parse_blocks.push(quote! {#name: #label {
             let (pad_len, rest) = header.split_at_mut(2);
             header = rest;
             let pad = pad_len[0] as usize;
@@ -322,6 +331,7 @@ pub fn bindings(input: TokenStream, is_ports: bool) -> TokenStream {
             let len = bytes / ::core::mem::size_of::<#typ>();
             let (data, rest) = source.split_at_mut(pad + bytes);
             source = rest;
+            #empty_optional
             if len < #min_size as usize {
                 ::micrortu_sdk::error!("Got {} elements, expected at least {}", len, #min_size);
                 return Err(::micrortu_sdk::ParseError::NotEnoughData);
