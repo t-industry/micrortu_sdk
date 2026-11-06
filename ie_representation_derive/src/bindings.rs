@@ -36,10 +36,12 @@ impl Parse for Port {
             "TI3" => IEType::TI3,
             "TI11" => IEType::TI11,
             "TI13" => IEType::TI13,
+            "TI15" => IEType::TI15,
             "TI45" => IEType::TI45,
             "TI46" => IEType::TI46,
             "TI49" => IEType::TI49,
             "TI50" => IEType::TI50,
+            "TI111" => IEType::TI111,
             "TI112" => IEType::TI112,
             "TI136" => IEType::TI136,
             "TI137" => IEType::TI137,
@@ -52,7 +54,7 @@ impl Parse for Port {
             _ => {
                 errors.push(syn::Error::new(
                     typ.span(),
-                    "Unknown type. Supported types are TI1, TI3, TI11, TI13, TI45, TI46, TI49, TI50, TI112, TI136, TI137, TI138, TI139, TI200, TI201, TI202, TI203",
+                    "Unknown type. Supported types are TI1, TI3, TI11, TI13, TI15, TI45, TI46, TI49, TI50, TI111, TI112, TI136, TI137, TI138, TI139, TI200, TI201, TI202, TI203",
                     ));
                 IEType::TI1
             }
@@ -62,10 +64,12 @@ impl Parse for Port {
             IEType::TI3 => {}
             IEType::TI11 => {}
             IEType::TI13 => {}
+            IEType::TI15 => {}
             IEType::TI45 => {}
             IEType::TI46 => {}
             IEType::TI49 => {}
             IEType::TI50 => {}
+            IEType::TI111 => {}
             IEType::TI112 => {}
             IEType::TI136 => {}
             IEType::TI137 => {}
@@ -218,10 +222,12 @@ pub fn bindings(input: TokenStream, is_ports: bool) -> TokenStream {
             IEType::TI3 => quote! { M_DP_NA_1 },
             IEType::TI11 => quote! { M_ME_NB_1 },
             IEType::TI13 => quote! { M_ME_NE_1 },
+            IEType::TI15 => quote! { M_IT_NA_1 },
             IEType::TI45 => quote! { C_SC_NA_1 },
             IEType::TI46 => quote! { C_DC_NA_1 },
             IEType::TI49 => quote! { C_SE_NB_1 },
             IEType::TI50 => quote! { C_SE_NC_1 },
+            IEType::TI111 => quote! { P_ME_NB_1 },
             IEType::TI112 => quote! { P_ME_NC_1 },
             IEType::TI136 => quote! { TI136 },
             IEType::TI137 => quote! { TI137 },
