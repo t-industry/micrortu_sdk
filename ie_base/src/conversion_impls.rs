@@ -108,10 +108,12 @@ impl SmallIE {
             Self::TI3(ie) => ValueBridge::U64(ie.value.dpi() as u64),
             Self::TI11(ie) => ValueBridge::I64(ie.value as i64),
             Self::TI13(ie) => ValueBridge::F32(ie.value),
+            Self::TI15(ie) => ValueBridge::I64(ie.value as i64),
             Self::TI45(ie) => ValueBridge::U64(ie.value.scs() as u64),
             Self::TI46(ie) => ValueBridge::U64(ie.dco.dcs() as u64),
             Self::TI49(ie) => ValueBridge::I64(ie.value as i64),
             Self::TI50(ie) => ValueBridge::F32(ie.value),
+            Self::TI111(ie) => ValueBridge::I64(ie.value as i64),
             Self::TI112(ie) => ValueBridge::F32(ie.value),
             Self::TI136(ie) => ValueBridge::U64(ie.value as u64),
             Self::TI137(ie) => ValueBridge::I64(ie.value as i64),
@@ -157,6 +159,9 @@ impl SmallIE {
             (Self::TI13(ie), ValueBridge::U64(v)) => ie.value = v as f32,
             (Self::TI13(ie), ValueBridge::I64(v)) => ie.value = v as f32,
             (Self::TI13(ie), ValueBridge::F32(v)) => ie.value = v,
+            (Self::TI15(ie), ValueBridge::U64(v)) => ie.value = uclamp(v, i32::MIN, i32::MAX),
+            (Self::TI15(ie), ValueBridge::I64(v)) => ie.value = iclamp(v, i32::MIN, i32::MAX),
+            (Self::TI15(ie), ValueBridge::F32(v)) => ie.value = v as i32,
             (Self::TI45(ie), ValueBridge::U64(v)) => ie.value.set_scs(v != 0),
             (Self::TI45(ie), ValueBridge::I64(v)) => ie.value.set_scs(v != 0),
             (Self::TI45(ie), ValueBridge::F32(v)) => ie.value.set_scs(v != 0.0),
@@ -174,6 +179,9 @@ impl SmallIE {
             (Self::TI50(ie), ValueBridge::F32(v)) => ie.value = v,
             (Self::TI50(ie), ValueBridge::U64(v)) => ie.value = v as f32,
             (Self::TI50(ie), ValueBridge::I64(v)) => ie.value = v as f32,
+            (Self::TI111(ie), ValueBridge::U64(v)) => ie.value = uclamp(v, i16::MIN, i16::MAX),
+            (Self::TI111(ie), ValueBridge::I64(v)) => ie.value = iclamp(v, i16::MIN, i16::MAX),
+            (Self::TI111(ie), ValueBridge::F32(v)) => ie.value = v as i16,
             (Self::TI112(ie), ValueBridge::F32(v)) => ie.value = v,
             (Self::TI112(ie), ValueBridge::U64(v)) => ie.value = v as f32,
             (Self::TI112(ie), ValueBridge::I64(v)) => ie.value = v as f32,
@@ -232,6 +240,11 @@ impl SmallIE {
             Self::TI3(ie) => Some(ie.value.qds_raw()),
             Self::TI11(ie) => Some(ie.qds.raw),
             Self::TI13(ie) => Some(ie.qds.raw),
+            Self::TI15(ie) => Some(if ie.seq.iv() {
+                RawQualityDescriptor::INVALID
+            } else {
+                RawQualityDescriptor(0)
+            }),
             Self::TI136(ie) => Some(ie.qds.raw),
             Self::TI137(ie) => Some(ie.qds.raw),
             Self::TI138(ie) => Some(ie.qds.raw),
@@ -240,6 +253,7 @@ impl SmallIE {
             | Self::TI46(_)
             | Self::TI49(_)
             | Self::TI50(_)
+            | Self::TI111(_)
             | Self::TI112(_)
             | Self::TI200(_)
             | Self::TI201(_)
@@ -254,6 +268,7 @@ impl SmallIE {
             Self::TI3(ie) => ie.value.update_from(qds),
             Self::TI11(ie) => ie.qds.update_from(qds),
             Self::TI13(ie) => ie.qds.update_from(qds),
+            Self::TI15(ie) => ie.seq.update_from(qds),
             Self::TI136(ie) => ie.qds.update_from(qds),
             Self::TI137(ie) => ie.qds.update_from(qds),
             Self::TI138(ie) => ie.qds.update_from(qds),
@@ -262,6 +277,7 @@ impl SmallIE {
             | Self::TI46(_)
             | Self::TI49(_)
             | Self::TI50(_)
+            | Self::TI111(_)
             | Self::TI112(_)
             | Self::TI200(_)
             | Self::TI201(_)
@@ -278,8 +294,10 @@ impl SmallIE {
             | Self::TI3(_)
             | Self::TI11(_)
             | Self::TI13(_)
+            | Self::TI15(_)
             | Self::TI49(_)
             | Self::TI50(_)
+            | Self::TI111(_)
             | Self::TI112(_)
             | Self::TI136(_)
             | Self::TI137(_)
@@ -304,8 +322,10 @@ impl SmallIE {
             | Self::TI3(_)
             | Self::TI11(_)
             | Self::TI13(_)
+            | Self::TI15(_)
             | Self::TI45(_)
             | Self::TI46(_)
+            | Self::TI111(_)
             | Self::TI112(_)
             | Self::TI136(_)
             | Self::TI137(_)
@@ -331,8 +351,8 @@ macro_rules! try_update_from_smie {
 }
 
 try_update_from_smie!(
-    TI1, TI3, TI11, TI13, TI45, TI46, TI49, TI50, TI112, TI136, TI137, TI138, TI139, TI200, TI201,
-    TI202, TI203,
+    TI1, TI3, TI11, TI13, TI15, TI45, TI46, TI49, TI50, TI111, TI112, TI136, TI137, TI138, TI139,
+    TI200, TI201, TI202, TI203,
 );
 
 mod impl_bool {
@@ -393,6 +413,8 @@ mod impl_u32 {
                 SmallIE::TI46(v) => Ok(v.dco.dcs() as Self),
                 SmallIE::TI49(v) => v.value.try_into().map_err(|_| IEConversionError),
                 SmallIE::TI11(v) => v.value.try_into().map_err(|_| IEConversionError),
+                SmallIE::TI15(v) => v.value.try_into().map_err(|_| IEConversionError),
+                SmallIE::TI111(v) => v.value.try_into().map_err(|_| IEConversionError),
                 SmallIE::TI136(v) => v.value.try_into().map_err(|_| IEConversionError),
                 SmallIE::TI137(v) => v.value.try_into().map_err(|_| IEConversionError),
                 SmallIE::TI138(v) => v.value.try_into().map_err(|_| IEConversionError),
@@ -451,11 +473,13 @@ mod impl_f32 {
                 SmallIE::TI3(ie) => (ie.value.dpi() as u8).to_f32().unwrap_or_default(),
                 SmallIE::TI11(ie) => ie.value as _,
                 SmallIE::TI13(ie) => ie.value,
+                SmallIE::TI15(ie) => ie.value as _,
                 SmallIE::TI45(ie) if ie.value.scs() => 1.0,
                 SmallIE::TI45(_) => 0.0,
                 SmallIE::TI46(ie) => (ie.dco.dcs() as u8).to_f32().unwrap_or_default(),
                 SmallIE::TI49(ie) => ie.value as _,
                 SmallIE::TI50(ie) => ie.value,
+                SmallIE::TI111(ie) => ie.value as _,
                 SmallIE::TI112(ie) => ie.value,
                 SmallIE::TI136(ie) => ie.value as _,
                 SmallIE::TI137(ie) => ie.value as _,
@@ -525,7 +549,7 @@ mod impl_f32 {
 }
 
     impl_from_f32_for_ie!(
-        M_ME_NE_1, C_SE_NB_1, C_SE_NC_1, M_ME_NB_1, P_ME_NC_1, TI136, TI137, TI138, TI139, TI200,
-        TI201, TI202, TI203,
+        M_ME_NE_1, M_IT_NA_1, C_SE_NB_1, C_SE_NC_1, M_ME_NB_1, P_ME_NB_1, P_ME_NC_1, TI136, TI137,
+        TI138, TI139, TI200, TI201, TI202, TI203,
     );
 }

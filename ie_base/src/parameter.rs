@@ -20,6 +20,17 @@ pub struct P_ME_NC_1 {
     pub qpm: QPM,
 }
 
+#[repr(C, packed)]
+#[allow(non_camel_case_types)]
+#[derive(Debug, Clone, Copy, Default, ConstDefault, PartialEq)] //
+#[derive(IntoBytes, FromBytes, Immutable, KnownLayout)] //
+#[cfg_attr(feature = "rkyv", derive(CheckBytes))]
+/// TI111, `P_ME_NB_1`, Parameter of measured values, scaled value
+pub struct P_ME_NB_1 {
+    pub value: i16,
+    pub qpm: QPM,
+}
+
 #[repr(transparent)]
 #[derive(Debug, Clone, Copy, Default, ConstDefault, PartialEq)] //
 #[derive(IntoBytes, FromBytes, Immutable, KnownLayout)] //
@@ -39,7 +50,10 @@ pub enum KPA {
     // 32..63 = reserved for custom use
 }
 
+#[cfg(feature = "rkyv")]
 crate::unsafe_resolve_as!(P_ME_NC_1, r1, struct, rkyv::rend::f32_le, value, QPM, qpm);
+#[cfg(feature = "rkyv")]
+crate::unsafe_resolve_as!(P_ME_NB_1, r2, struct, rkyv::rend::i16_le, value, QPM, qpm);
 
 // this is a cbindgen-friendly way of generating bitfield accessors
 // cbindgen can't eat bitfield! macro directly

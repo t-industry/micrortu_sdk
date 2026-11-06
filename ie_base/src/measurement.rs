@@ -1,6 +1,6 @@
 #![allow(non_camel_case_types)]
 
-use bitfield::{Bit, BitMut, BitRange, BitRangeMut};
+use bitfield::{bitfield_bitrange, bitfield_fields, Bit, BitMut, BitRange, BitRangeMut};
 use const_default::ConstDefault;
 use int_enum::IntEnum;
 use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};
@@ -50,6 +50,31 @@ pub struct M_ME_NE_1 {
     pub value: f32,
     pub qds: QDS,
 }
+
+/// TI15, `M_IT_NA_1`, Integrated totals (binary counter reading, BCR)
+#[repr(C, packed)]
+#[derive(Debug, Clone, Copy, Default, ConstDefault, PartialEq)] //
+#[derive(IntoBytes, FromBytes, Immutable, KnownLayout)] //
+#[cfg_attr(feature = "rkyv", derive(CheckBytes))]
+pub struct M_IT_NA_1 {
+    /// Counter reading
+    pub value: i32,
+    /// Sequence notation: SQ, CY, CA, IV
+    pub seq: SequenceNotation,
+}
+
+/// Sequence notation of a binary counter reading (IEC 60870-5-101 7.2.6.9)
+///
+/// - bits 0..=4: `SQ` sequence number
+/// - bit 5: `CY` carry, counter overflow occurred in the integration period
+/// - bit 6: `CA` counter was adjusted since the last reading
+/// - bit 7: `IV` counter reading is invalid
+#[repr(transparent)]
+#[derive(Debug, Clone, Copy, Default, ConstDefault, PartialEq, Eq)] //
+#[derive(IntoBytes, FromBytes, Immutable, KnownLayout)] //
+#[cfg_attr(feature = "rkyv", derive(Archive, Serialize, Portable, CheckBytes))] //
+#[cfg_attr(feature = "rkyv", rkyv(as = Self))]
+pub struct SequenceNotation(pub u8);
 
 /// TI136, Measured value, 32-bit unsigned integer
 #[repr(C, packed)]
@@ -141,6 +166,7 @@ mod impls {
     unsafe_resolve_as!(TI137, r6, struct, i32_le, value, QDS, qds);
     unsafe_resolve_as!(TI138, r7, struct, u64_le, value, QDS, qds);
     unsafe_resolve_as!(TI139, r8, struct, i64_le, value, QDS, qds);
+    unsafe_resolve_as!(M_IT_NA_1, r9, struct, i32_le, value, SequenceNotation, seq);
 }
 
 impl_qds_for!(SIQ);
@@ -213,5 +239,48 @@ impl QualityDescriptorHolder for QDS {
     }
     fn has_ov(&self) -> bool {
         true
+    }
+}
+
+// this is a cbindgen-friendly way of generating bitfield accessors
+// cbindgen can't eat bitfield! macro directly
+bitfield_bitrange! { struct SequenceNotation(u8) }
+
+impl SequenceNotation {
+    bitfield_fields! {
+        u8;
+        pub sq, set_sq: 4, 0;
+        pub cy, set_cy: 5;
+        pub ca, set_ca: 6;
+        pub invalid, set_invalid: 7;
+    }
+
+    pub const INVALID: Self = Self(0x80);
+}
+
+/// Only `IV` exists in a sequence notation; the other quality bits read as
+/// `false` and writes to them are ignored.
+impl crate::QualityDescriptor for SequenceNotation {
+    fn ov(&self) -> bool {
+        false
+    }
+    fn set_ov(&mut self, _value: bool) {}
+    fn bl(&self) -> bool {
+        false
+    }
+    fn set_bl(&mut self, _value: bool) {}
+    fn sb(&self) -> bool {
+        false
+    }
+    fn set_sb(&mut self, _value: bool) {}
+    fn nt(&self) -> bool {
+        false
+    }
+    fn set_nt(&mut self, _value: bool) {}
+    fn iv(&self) -> bool {
+        self.invalid()
+    }
+    fn set_iv(&mut self, value: bool) {
+        self.set_invalid(value);
     }
 }

@@ -8,10 +8,12 @@ pub type TI1 = crate::M_SP_NA_1;
 pub type TI3 = crate::M_DP_NA_1;
 pub type TI11 = crate::M_ME_NB_1;
 pub type TI13 = crate::M_ME_NE_1;
+pub type TI15 = crate::M_IT_NA_1;
 pub type TI45 = crate::C_SC_NA_1;
 pub type TI46 = crate::C_DC_NA_1;
 pub type TI49 = crate::C_SE_NB_1;
 pub type TI50 = crate::C_SE_NC_1;
+pub type TI111 = crate::P_ME_NB_1;
 pub type TI112 = crate::P_ME_NC_1;
 
 #[repr(u8)]
@@ -22,10 +24,12 @@ pub enum SmallIE {
     TI3(TI3) = 3,
     TI11(TI11) = 11,
     TI13(TI13) = 13,
+    TI15(TI15) = 15,
     TI45(TI45) = 45,
     TI46(TI46) = 46,
     TI49(TI49) = 49,
     TI50(TI50) = 50,
+    TI111(TI111) = 111,
     TI112(TI112) = 112,
     TI136(TI136) = 136,
     TI137(TI137) = 137,
@@ -43,10 +47,12 @@ pub enum IeType {
     TI3 = 3,
     TI11 = 11,
     TI13 = 13,
+    TI15 = 15,
     TI45 = 45,
     TI46 = 46,
     TI49 = 49,
     TI50 = 50,
+    TI111 = 111,
     TI112 = 112,
     TI136 = 136,
     TI137 = 137,
@@ -72,10 +78,12 @@ impl IeType {
             3 => Ok(IeType::TI3),
             11 => Ok(IeType::TI11),
             13 => Ok(IeType::TI13),
+            15 => Ok(IeType::TI15),
             45 => Ok(IeType::TI45),
             46 => Ok(IeType::TI46),
             49 => Ok(IeType::TI49),
             50 => Ok(IeType::TI50),
+            111 => Ok(IeType::TI111),
             112 => Ok(IeType::TI112),
             136 => Ok(IeType::TI136),
             137 => Ok(IeType::TI137),
@@ -138,10 +146,12 @@ converts!(
     TI3 <=> TI3,
     TI11 <=> TI11,
     TI13 <=> TI13,
+    TI15 <=> TI15,
     TI45 <=> TI45,
     TI46 <=> TI46,
     TI49 <=> TI49,
     TI50 <=> TI50,
+    TI111 <=> TI111,
     TI112 <=> TI112,
     TI136 <=> TI136,
     TI137 <=> TI137,
@@ -166,10 +176,12 @@ macro_rules! map_small_ie {
             Self::TI3(v) => $f(v),
             Self::TI11(v) => $f(v),
             Self::TI13(v) => $f(v),
+            Self::TI15(v) => $f(v),
             Self::TI45(v) => $f(v),
             Self::TI46(v) => $f(v),
             Self::TI49(v) => $f(v),
             Self::TI50(v) => $f(v),
+            Self::TI111(v) => $f(v),
             Self::TI112(v) => $f(v),
             Self::TI136(v) => $f(v),
             Self::TI137(v) => $f(v),
@@ -229,10 +241,12 @@ impl SmallIE {
             IeType::TI3 => Self::TI3(ConstDefault::DEFAULT),
             IeType::TI11 => Self::TI11(ConstDefault::DEFAULT),
             IeType::TI13 => Self::TI13(ConstDefault::DEFAULT),
+            IeType::TI15 => Self::TI15(ConstDefault::DEFAULT),
             IeType::TI45 => Self::TI45(ConstDefault::DEFAULT),
             IeType::TI46 => Self::TI46(ConstDefault::DEFAULT),
             IeType::TI49 => Self::TI49(ConstDefault::DEFAULT),
             IeType::TI50 => Self::TI50(ConstDefault::DEFAULT),
+            IeType::TI111 => Self::TI111(ConstDefault::DEFAULT),
             IeType::TI112 => Self::TI112(ConstDefault::DEFAULT),
             IeType::TI136 => Self::TI136(ConstDefault::DEFAULT),
             IeType::TI137 => Self::TI137(ConstDefault::DEFAULT),
@@ -313,7 +327,11 @@ impl SmallIE {
             | Self::TI46(_)
             | Self::TI49(_)
             | Self::TI50(_)
+            | Self::TI111(_)
             | Self::TI112(_) => None,
+            // the sequence notation of a counter reading is not a quality
+            // descriptor: its IV belongs to whoever counts
+            Self::TI15(_) => None,
         }
     }
 
@@ -336,7 +354,9 @@ impl SmallIE {
             | Self::TI46(_)
             | Self::TI49(_)
             | Self::TI50(_)
+            | Self::TI111(_)
             | Self::TI112(_) => None,
+            Self::TI15(_) => None,
         }
     }
 
