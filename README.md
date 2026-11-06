@@ -59,6 +59,11 @@ pub fn step(shared: &mut Shared, _: &mut Counter) -> StepResult {
 register_block!(Counter, counter, factory, init, step);
 ```
 
+`shared.cycle_counter` counts the cycles of the block's logic process: 0 in
+`init` and in the first step, then 1, 2, 3, ... whatever the process period
+(base control periods divided by `control_period_multiplier`). It is available
+since SDK 0.5.25 (firmware 0.19.0).
+
 The final crate must also call `micrortu_sdk::finalize!();` at the top level,
 after all block registrations. It embeds the metadata and binding tables the
 firmware reads.

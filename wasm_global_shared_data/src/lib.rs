@@ -13,12 +13,28 @@ pub const BINDINGS_BYTES_CAP: usize = 512;
 pub struct Config(pub [u8; 504]);
 
 /// Shared data between the wasm module and the host.
+///
+/// The layout is part of the block ABI: new fields are only appended.
 #[repr(C, align(8))]
 #[derive(IntoBytes, FromBytes, KnownLayout, Immutable, Debug)]
 pub struct Shared {
     pub latched_params: [u8; BINDINGS_BYTES_CAP],
     pub latched_ports: [u8; BINDINGS_BYTES_CAP],
+    /// Cycle counter of the block's logic process: how many times the process
+    /// stepped before this step (base control periods since the application
+    /// started divided by the process's `control_period_multiplier`). 0 in
+    /// `init` and in the first step, then 1, 2, 3, ... whatever the process
+    /// period. Set by the device before every `init` and `step`.
+    ///
+    /// Since SDK 0.5.25 (firmware 0.19.0); the device leaves it 0 in WASM
+    /// blocks built with an older SDK.
+    pub cycle_counter: u64,
 }
+
+const _: () = {
+    assert!(core::mem::size_of::<Shared>() == 2 * BINDINGS_BYTES_CAP + 8);
+    assert!(core::mem::offset_of!(Shared, cycle_counter) == 2 * BINDINGS_BYTES_CAP);
+};
 
 /// Shared data between the wasm module and the host.
 #[repr(C, align(8))]
@@ -85,6 +101,7 @@ impl Shared {
         Self {
             latched_params: [0; BINDINGS_BYTES_CAP],
             latched_ports: [0; BINDINGS_BYTES_CAP],
+            cycle_counter: 0,
         }
     }
 }
