@@ -184,9 +184,12 @@ impl SmallIE {
     /// anything else is an error.
     #[inline]
     fn apply_bridge_value(&mut self, bridge: ValueBridge) -> Result<(), IEConversionError> {
+        /// `v` clamped to `min..=max`; beyond `i64::MAX` it is `max` (`as i64`
+        /// would wrap it to a negative number).
         #[inline(always)]
         fn uclamp<T: Into<i64> + TryFrom<i64>>(v: u64, min: T, max: T) -> T {
-            match (v as i64).clamp(min.into(), max.into()).try_into() {
+            let v = i64::try_from(v).unwrap_or(i64::MAX);
+            match v.clamp(min.into(), max.into()).try_into() {
                 Ok(v) => v,
                 Err(_e) => unreachable!(),
             }
@@ -742,6 +745,34 @@ mod tests {
         assert!(matches!(ie, SmallIE::TI203(m) if { m.value } == i64::MIN));
         ie.try_update_from(3.0f32).unwrap();
         assert!(matches!(ie, SmallIE::TI203(m) if { m.value } == 3));
+    }
+
+    #[test]
+    fn large_unsigned_values_saturate() {
+        let big = [u64::MAX, 1 << 63];
+        for v in big {
+            let mut ie = SmallIE::default_for_type(IeType::TI49);
+            ie.try_update_from(v).unwrap();
+            assert_eq!(number(&ie), f64::from(i16::MAX), "TI49 from {v}");
+            let mut ie = SmallIE::default_for_type(IeType::TI201);
+            ie.try_update_from(v).unwrap();
+            assert_eq!(number(&ie), f64::from(i32::MAX), "TI201 from {v}");
+            let mut ie = SmallIE::default_for_type(IeType::TI200);
+            ie.try_update_from(v).unwrap();
+            assert!(
+                matches!(ie, SmallIE::TI200(m) if { m.value } == u32::MAX),
+                "TI200 from {v}"
+            );
+            // by type change, from a u64 type
+            let mut ie = SmallIE::default_for_type(IeType::TI202);
+            ie.try_update_from(v).unwrap();
+            ie.change_type(IeType::TI111);
+            assert_eq!(number(&ie), f64::from(i16::MAX), "TI202 {v} -> TI111");
+        }
+        // within range: unchanged
+        let mut ie = SmallIE::default_for_type(IeType::TI49);
+        ie.try_update_from(1234u64).unwrap();
+        assert_eq!(number(&ie), 1234.0);
     }
 
     #[test]
