@@ -23,14 +23,13 @@ impl<T: Num + ToPrimitive> TryUpdateFrom<T> for SmallIE {
             return Err(IEConversionError);
         };
 
-        self.apply_bridge_value(bridge_val);
-
-        Ok(())
+        self.apply_bridge_value(bridge_val)
     }
 }
 
 impl SmallIE {
-    /// Updates from `u64` or `i64` or `f32`.
+    /// Updates from `u64` or `i64` or `f32`. A double point or command (TI3,
+    /// TI46) takes its code, 0 to 3 (1 = OFF, 2 = ON).
     pub fn try_update_from_str(&mut self, value: &str) -> Result<(), crate::ParseError> {
         let bridge_val = if let Ok(v) = value.parse::<u64>() {
             ValueBridge::U64(v)
@@ -41,8 +40,8 @@ impl SmallIE {
         } else {
             return Err(crate::ParseError);
         };
-        self.apply_bridge_value(bridge_val);
-        Ok(())
+        self.apply_bridge_value(bridge_val)
+            .map_err(|_| crate::ParseError)
     }
 
     #[inline]
@@ -57,7 +56,11 @@ impl SmallIE {
         let qoc = other.extract_qoc();
         let qos = other.extract_qos();
 
-        self.apply_bridge_value(bridge_val);
+        if !self.update_state_from(other) {
+            // a value the type can't take (a double point's code above 3)
+            // leaves it unchanged
+            _ = self.apply_bridge_value(bridge_val);
+        }
 
         if let Some(q) = qds {
             self.apply_qds(&q);
@@ -102,6 +105,56 @@ impl SmallIE {
         this.extract_ti().expect("We just set this value")
     }
 
+    /// Single (TI1, TI45) and double (TI3, TI46) points and commands convert by
+    /// state: a single one is 0 = OFF, 1 = ON, a double one 1 = OFF, 2 = ON
+    /// (IEC 60870-5-101, 7.2.6.1, 7.2.6.2, 7.2.6.15, 7.2.6.16). A double one
+    /// that is neither (0 or 3) leaves a single one unchanged. `false` if the
+    /// two aren't such a pair: then the value converts as a number.
+    fn update_state_from(&mut self, other: &Self) -> bool {
+        let (on, from_single) = match other {
+            Self::TI1(ie) => (Some(ie.value.spi()), true),
+            Self::TI45(ie) => (Some(ie.value.scs()), true),
+            Self::TI3(ie) => match ie.value.dpi() {
+                DPI::Off => (Some(false), false),
+                DPI::On => (Some(true), false),
+                DPI::Indeterminate1 | DPI::Indeterminate2 => (None, false),
+            },
+            Self::TI46(ie) => match ie.dco.dcs() {
+                DCS::Off => (Some(false), false),
+                DCS::On => (Some(true), false),
+                DCS::NotPermitted1 | DCS::NotPermitted2 => (None, false),
+            },
+            _ => return false,
+        };
+        match self {
+            // single to single, double to double: the value is the same
+            Self::TI1(_) | Self::TI45(_) if from_single => return false,
+            Self::TI3(_) | Self::TI46(_) if !from_single => return false,
+            Self::TI1(ie) => {
+                if let Some(on) = on {
+                    _ = ie.value.set_spi(on);
+                }
+            }
+            Self::TI45(ie) => {
+                if let Some(on) = on {
+                    ie.value.set_scs(on);
+                }
+            }
+            Self::TI3(ie) => {
+                if let Some(on) = on {
+                    _ = ie.value.set_dpi(if on { DPI::On } else { DPI::Off });
+                }
+            }
+            Self::TI46(ie) => {
+                if let Some(on) = on {
+                    _ = ie.dco.set_dcs(if on { DCS::On } else { DCS::Off });
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+
     fn extract_bridge_value(&self) -> ValueBridge {
         match self {
             Self::TI1(ie) => ValueBridge::U64(ie.value.spi() as u64),
@@ -126,8 +179,11 @@ impl SmallIE {
         }
     }
 
+    /// Sets the value. A double point or command (TI3, TI46) takes its code,
+    /// as [`Self::extract_bridge_value`] gives it: 0 to 3, 1 = OFF, 2 = ON;
+    /// anything else is an error.
     #[inline]
-    fn apply_bridge_value(&mut self, bridge: ValueBridge) {
+    fn apply_bridge_value(&mut self, bridge: ValueBridge) -> Result<(), IEConversionError> {
         #[inline(always)]
         fn uclamp<T: Into<i64> + TryFrom<i64>>(v: u64, min: T, max: T) -> T {
             match (v as i64).clamp(min.into(), max.into()).try_into() {
@@ -143,16 +199,27 @@ impl SmallIE {
             }
         }
 
+        /// The code of a double point or command, 0 to 3.
+        fn double_code(bridge: ValueBridge) -> Result<u8, IEConversionError> {
+            let code = match bridge {
+                ValueBridge::U64(v) => u8::try_from(v).ok(),
+                ValueBridge::I64(v) => u8::try_from(v).ok(),
+                ValueBridge::F32(v) if (0.0..=3.0).contains(&v) && v == (v as u8) as f32 => {
+                    Some(v as u8)
+                }
+                ValueBridge::F32(_) => None,
+            };
+            code.filter(|c| *c <= 3).ok_or(IEConversionError)
+        }
+
         match (self, bridge) {
             (Self::TI1(ie), ValueBridge::U64(v)) => _ = ie.value.set_spi(v != 0),
             (Self::TI1(ie), ValueBridge::I64(v)) => _ = ie.value.set_spi(v != 0),
             (Self::TI1(ie), ValueBridge::F32(v)) => _ = ie.value.set_spi(v != 0.0),
-            (Self::TI3(ie), ValueBridge::U64(1)) => _ = ie.value.set_dpi(DPI::On),
-            (Self::TI3(ie), ValueBridge::I64(1)) => _ = ie.value.set_dpi(DPI::On),
-            (Self::TI3(ie), ValueBridge::F32(1.0)) => _ = ie.value.set_dpi(DPI::On),
-            (Self::TI3(ie), ValueBridge::U64(_)) => _ = ie.value.set_dpi(DPI::Off),
-            (Self::TI3(ie), ValueBridge::I64(_)) => _ = ie.value.set_dpi(DPI::Off),
-            (Self::TI3(ie), ValueBridge::F32(_)) => _ = ie.value.set_dpi(DPI::Off),
+            (Self::TI3(ie), b) => {
+                let dpi = DPI::try_from(double_code(b)?).map_err(|_| IEConversionError)?;
+                _ = ie.value.set_dpi(dpi);
+            }
             (Self::TI11(ie), ValueBridge::U64(v)) => ie.value = uclamp(v, i16::MIN, i16::MAX),
             (Self::TI11(ie), ValueBridge::I64(v)) => ie.value = iclamp(v, i16::MIN, i16::MAX),
             (Self::TI11(ie), ValueBridge::F32(v)) => ie.value = v as i16,
@@ -165,12 +232,10 @@ impl SmallIE {
             (Self::TI45(ie), ValueBridge::U64(v)) => ie.value.set_scs(v != 0),
             (Self::TI45(ie), ValueBridge::I64(v)) => ie.value.set_scs(v != 0),
             (Self::TI45(ie), ValueBridge::F32(v)) => ie.value.set_scs(v != 0.0),
-            (Self::TI46(ie), ValueBridge::U64(1)) => _ = ie.dco.set_dcs(DCS::On),
-            (Self::TI46(ie), ValueBridge::I64(1)) => _ = ie.dco.set_dcs(DCS::On),
-            (Self::TI46(ie), ValueBridge::F32(1.0)) => _ = ie.dco.set_dcs(DCS::On),
-            (Self::TI46(ie), ValueBridge::F32(_)) => _ = ie.dco.set_dcs(DCS::Off),
-            (Self::TI46(ie), ValueBridge::U64(_)) => _ = ie.dco.set_dcs(DCS::Off),
-            (Self::TI46(ie), ValueBridge::I64(_)) => _ = ie.dco.set_dcs(DCS::Off),
+            (Self::TI46(ie), b) => {
+                let dcs = DCS::try_from(double_code(b)?).map_err(|_| IEConversionError)?;
+                _ = ie.dco.set_dcs(dcs);
+            }
             (Self::TI49(ie), ValueBridge::U64(v)) => ie.value = uclamp(v, i16::MIN, i16::MAX),
             (Self::TI49(ie), ValueBridge::I64(v)) => ie.value = iclamp(v, i16::MIN, i16::MAX),
             (Self::TI49(ie), ValueBridge::F32(v)) => {
@@ -212,6 +277,7 @@ impl SmallIE {
             (Self::TI202(ie), ValueBridge::F32(v)) => ie.value = v as _,
             (Self::TI203(ie), ValueBridge::F32(v)) => ie.value = v as _,
         }
+        Ok(())
     }
 
     fn extract_qoc(&self) -> Option<crate::RawQualifierOfCommand> {
@@ -552,4 +618,101 @@ mod impl_f32 {
         M_ME_NE_1, M_IT_NA_1, C_SE_NB_1, C_SE_NC_1, M_ME_NB_1, P_ME_NB_1, P_ME_NC_1, TI136, TI137,
         TI138, TI139, TI200, TI201, TI202, TI203,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{DCS, IeType, SmallIE, TryUpdateFrom, measurement::DPI};
+
+    /// The raw value of a single or double point or command, or of TI13.
+    fn code(ie: &SmallIE) -> f32 {
+        match ie {
+            SmallIE::TI1(m) => u8::from(m.value.spi()).into(),
+            SmallIE::TI3(m) => (m.value.dpi() as u8).into(),
+            SmallIE::TI45(m) => u8::from(m.value.scs()).into(),
+            SmallIE::TI46(m) => (m.dco.dcs() as u8).into(),
+            SmallIE::TI13(m) => m.value,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn with_code(ty: IeType, code: u8) -> SmallIE {
+        let mut ie = SmallIE::default_for_type(ty);
+        match &mut ie {
+            SmallIE::TI1(m) => _ = m.value.set_spi(code != 0),
+            SmallIE::TI3(m) => _ = m.value.set_dpi(DPI::try_from(code).unwrap()),
+            SmallIE::TI45(m) => m.value.set_scs(code != 0),
+            SmallIE::TI46(m) => _ = m.dco.set_dcs(DCS::try_from(code).unwrap()),
+            other => panic!("{other:?}"),
+        }
+        ie
+    }
+
+    #[test]
+    fn double_points_take_their_code() {
+        for ty in [IeType::TI3, IeType::TI46] {
+            for c in 0..=3u8 {
+                let mut ie = with_code(ty, (c + 1) % 4);
+                ie.try_update_from(c).unwrap();
+                assert_eq!(code(&ie), f32::from(c), "{ty:?} from {c}");
+                let mut ie = with_code(ty, (c + 1) % 4);
+                ie.try_update_from_str(&c.to_string()).unwrap();
+                assert_eq!(code(&ie), f32::from(c), "{ty:?} from \"{c}\"");
+            }
+            // 1 = OFF, 2 = ON
+            let mut ie = with_code(ty, 0);
+            ie.try_update_from(2.0f32).unwrap();
+            assert_eq!(code(&ie), 2.0);
+            ie.try_update_from_str("1.0").unwrap();
+            assert_eq!(code(&ie), 1.0);
+            // no such code: an error, the value unchanged
+            for bad in ["4", "-1", "1.5", "300"] {
+                assert!(ie.try_update_from_str(bad).is_err(), "{ty:?} from {bad}");
+            }
+            assert!(ie.try_update_from(4u8).is_err());
+            assert!(ie.try_update_from(-1i32).is_err());
+            assert_eq!(code(&ie), 1.0);
+        }
+    }
+
+    #[test]
+    fn double_points_keep_their_code() {
+        for c in 0..=3u8 {
+            // TI3 <-> TI46
+            let mut ie = with_code(IeType::TI3, c);
+            ie.change_type(IeType::TI46);
+            assert_eq!(code(&ie), f32::from(c));
+            ie.change_type(IeType::TI3);
+            assert_eq!(code(&ie), f32::from(c));
+            // through a number and back
+            ie.change_type(IeType::TI13);
+            assert_eq!(code(&ie), f32::from(c));
+            ie.change_type(IeType::TI46);
+            assert_eq!(code(&ie), f32::from(c));
+        }
+    }
+
+    #[test]
+    fn single_and_double_convert_by_state() {
+        for single in [IeType::TI1, IeType::TI45] {
+            for double in [IeType::TI3, IeType::TI46] {
+                // OFF and ON both ways
+                for (s, d) in [(0u8, 1u8), (1, 2)] {
+                    let mut ie = with_code(single, s);
+                    ie.change_type(double);
+                    assert_eq!(code(&ie), f32::from(d), "{single:?} {s} -> {double:?}");
+                    ie.change_type(single);
+                    assert_eq!(code(&ie), f32::from(s), "{double:?} {d} -> {single:?}");
+                }
+                // neither OFF nor ON: the single one keeps its state
+                for d in [0u8, 3] {
+                    for s in [0u8, 1] {
+                        let mut ie = with_code(single, s);
+                        ie.update_from(&with_code(double, d));
+                        assert_eq!(code(&ie), f32::from(s), "{double:?} {d} -> {single:?} {s}");
+                    }
+                }
+            }
+        }
+    }
 }
