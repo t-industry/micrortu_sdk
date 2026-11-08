@@ -12,15 +12,15 @@ enum ValueBridge {
 impl<T: Num + ToPrimitive> TryUpdateFrom<T> for SmallIE {
     type Error = IEConversionError;
 
+    /// A whole number converts as an integer, exactly also beyond `f32`'s
+    /// precision; a number with a fraction as `f32` (`to_i64` alone would cut
+    /// 2.5 to 2, even for a float type).
     fn try_update_from(&mut self, value: T) -> Result<(), Self::Error> {
-        let bridge_val = if let Some(v) = value.to_i64() {
-            ValueBridge::I64(v)
-        } else if let Some(v) = value.to_u64() {
-            ValueBridge::U64(v)
-        } else if let Some(v) = value.to_f32() {
-            ValueBridge::F32(v)
-        } else {
-            return Err(IEConversionError);
+        let bridge_val = match (value.to_i64(), value.to_u64(), value.to_f64()) {
+            (Some(v), _, Some(f)) if v as f64 == f => ValueBridge::I64(v),
+            (_, Some(v), Some(f)) if v as f64 == f => ValueBridge::U64(v),
+            (_, _, Some(f)) => ValueBridge::F32(f as f32),
+            _ => return Err(IEConversionError),
         };
 
         self.apply_bridge_value(bridge_val)
@@ -238,9 +238,7 @@ impl SmallIE {
             }
             (Self::TI49(ie), ValueBridge::U64(v)) => ie.value = uclamp(v, i16::MIN, i16::MAX),
             (Self::TI49(ie), ValueBridge::I64(v)) => ie.value = iclamp(v, i16::MIN, i16::MAX),
-            (Self::TI49(ie), ValueBridge::F32(v)) => {
-                ie.value = uclamp(v as u64, i16::MIN, i16::MAX)
-            }
+            (Self::TI49(ie), ValueBridge::F32(v)) => ie.value = v as i16,
             (Self::TI50(ie), ValueBridge::F32(v)) => ie.value = v,
             (Self::TI50(ie), ValueBridge::U64(v)) => ie.value = v as f32,
             (Self::TI50(ie), ValueBridge::I64(v)) => ie.value = v as f32,
@@ -671,6 +669,7 @@ mod tests {
             }
             assert!(ie.try_update_from(4u8).is_err());
             assert!(ie.try_update_from(-1i32).is_err());
+            assert!(ie.try_update_from(0.5f32).is_err());
             assert_eq!(code(&ie), 1.0);
         }
     }
@@ -690,6 +689,59 @@ mod tests {
             ie.change_type(IeType::TI46);
             assert_eq!(code(&ie), f32::from(c));
         }
+    }
+
+    /// The value of a number type, as f64.
+    fn number(ie: &SmallIE) -> f64 {
+        match *ie {
+            SmallIE::TI11(m) => m.value.into(),
+            SmallIE::TI13(m) => m.value.into(),
+            SmallIE::TI49(m) => m.value.into(),
+            SmallIE::TI50(m) => m.value.into(),
+            SmallIE::TI111(m) => m.value.into(),
+            SmallIE::TI112(m) => m.value.into(),
+            SmallIE::TI201(m) => m.value.into(),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn floats_keep_their_fraction() {
+        for ty in [IeType::TI13, IeType::TI50, IeType::TI112] {
+            let mut ie = SmallIE::default_for_type(ty);
+            ie.try_update_from(2.5f32).unwrap();
+            assert_eq!(number(&ie), 2.5, "{ty:?}");
+            ie.try_update_from(-0.25f64).unwrap();
+            assert_eq!(number(&ie), -0.25, "{ty:?}");
+            ie.try_update_from(7u8).unwrap();
+            assert_eq!(number(&ie), 7.0, "{ty:?}");
+        }
+        // integer types cut the fraction, toward zero, and keep the sign
+        for ty in [IeType::TI11, IeType::TI49, IeType::TI111, IeType::TI201] {
+            let mut ie = SmallIE::default_for_type(ty);
+            ie.try_update_from(2.7f32).unwrap();
+            assert_eq!(number(&ie), 2.0, "{ty:?}");
+            ie.try_update_from(-2.7f32).unwrap();
+            assert_eq!(number(&ie), -2.0, "{ty:?}");
+        }
+        // a negative float into a TI49 by type change
+        let mut ie = SmallIE::TI13((-5.5f32).into());
+        ie.change_type(IeType::TI49);
+        assert_eq!(number(&ie), -5.0);
+    }
+
+    #[test]
+    fn integers_stay_exact() {
+        let mut ie = SmallIE::default_for_type(IeType::TI202);
+        ie.try_update_from(u64::MAX).unwrap();
+        assert!(matches!(ie, SmallIE::TI202(m) if { m.value } == u64::MAX));
+        ie.try_update_from((1u64 << 53) + 1).unwrap();
+        assert!(matches!(ie, SmallIE::TI202(m) if { m.value } == (1 << 53) + 1));
+        let mut ie = SmallIE::default_for_type(IeType::TI203);
+        ie.try_update_from(i64::MIN).unwrap();
+        assert!(matches!(ie, SmallIE::TI203(m) if { m.value } == i64::MIN));
+        ie.try_update_from(3.0f32).unwrap();
+        assert!(matches!(ie, SmallIE::TI203(m) if { m.value } == 3));
     }
 
     #[test]
