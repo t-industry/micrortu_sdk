@@ -1,6 +1,8 @@
 {
     "firmware_version": "{{firmware_version}}",
+{%- if target != "none" %}
     "target": "{{target}}",
+{%- endif %}
     "version": [0, 0, 1],
     "base_control_period_milliseconds": 100,
     "address_space": [

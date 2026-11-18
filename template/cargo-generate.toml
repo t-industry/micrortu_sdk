@@ -35,11 +35,15 @@ choices = [
 ]
 
 [placeholders.target]
-prompt = "Enter the target board"
+prompt = "Enter the target board (none: pass it to micrortu_tool as --target)"
 type = "string"
-# No default: the board must be chosen. The names are micrortu_tool's
-# `target` values; keep them in step with the boards it knows.
+# `none` leaves the project without `target`; micrortu_tool then needs the
+# board as `--target`. The other names are micrortu_tool's `target` values;
+# keep them in step with the boards it knows. micrortu_tool `new` passes
+# `none` without `--target`.
+default = "none"
 choices = [
+  "none",
   "URTU_V_0_1",
   "URTU_V_0_2",
   "URTU_V_0_3",
