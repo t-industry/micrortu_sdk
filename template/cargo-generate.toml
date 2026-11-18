@@ -33,3 +33,14 @@ default = "0.19.0" # keep as the latest fw version
 choices = [
   "0.19.0",
 ]
+
+[placeholders.target]
+prompt = "Enter the target board"
+type = "string"
+# No default: the board must be chosen. The names are micrortu_tool's
+# `target` values; keep them in step with the boards it knows.
+choices = [
+  "URTU_V_0_1",
+  "URTU_V_0_2",
+  "URTU_V_0_3",
+]
