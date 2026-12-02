@@ -2,13 +2,12 @@
 name = "micrortu_ie_representation_derive"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
 license.workspace = true
 description.workspace = true
-# Span::file/line/column, used to key registrations by call site.
-rust-version = "1.88"
 links = "micrortu_block_registry"
 
 [lib]

@@ -224,10 +224,10 @@ fn symbol_tokens(blocks: Vec<Block>) -> syn::Result<proc_macro2::TokenStream> {
         let params_static = format_ident!("PARAMS_{name}");
         binding_statics.push(quote! {
             #[allow(non_upper_case_globals)]
-            #[no_mangle]
+            #[unsafe(no_mangle)]
             static #ports_static: &[::micrortu_sdk::BindingDefinition] = #ports_tokens;
             #[allow(non_upper_case_globals)]
-            #[no_mangle]
+            #[unsafe(no_mangle)]
             static #params_static: &[::micrortu_sdk::BindingDefinition] = #params_tokens;
         });
     }
@@ -257,11 +257,11 @@ fn symbol_tokens(blocks: Vec<Block>) -> syn::Result<proc_macro2::TokenStream> {
     let metadata_bytes_array = quote! { [ #(#metadata_bytes_array),* ] };
 
     Ok(quote! {
-        #[no_mangle]
+        #[unsafe(no_mangle)]
         #[doc = #doc]
         static COLLECTED_STRINGS: [u8; #len] = #bytes_array;
 
-        #[link_section = "metadata"]
+        #[unsafe(link_section = "metadata")]
         #[allow(dead_code)]
         static META: [u8; #metadata_len] = #metadata_bytes_array;
 

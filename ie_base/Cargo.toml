@@ -2,6 +2,7 @@
 name = "micrortu_ie_base"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true

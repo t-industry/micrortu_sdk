@@ -56,7 +56,7 @@ mod imp {
     static HEAP: BumpAllocator = BumpAllocator::new();
     static READY: AtomicBool = AtomicBool::new(false);
 
-    extern "C" {
+    unsafe extern "C" {
         /// The end of the static data and the stack, defined by wasm-ld.
         static __heap_base: u8;
     }

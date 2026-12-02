@@ -3,9 +3,9 @@
 // host-only, like `micrortu_sdk::testing`
 #![cfg(not(target_arch = "wasm32"))]
 
-use micrortu_sdk::ie_base::{Kpa, TI1, TI112, TI13, TI15, TI45};
+use micrortu_sdk::ie_base::{Kpa, TI1, TI13, TI15, TI45, TI112};
 use micrortu_sdk::testing::BlockTest;
-use micrortu_sdk::{params, ports, register_block, Config, FactoryInput, Shared, StepResult};
+use micrortu_sdk::{Config, FactoryInput, Shared, StepResult, params, ports, register_block};
 use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};
 
 /// Sums `x` into each `y`, counts steps in `n`, mirrors `k` and `cycle`.

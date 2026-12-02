@@ -87,7 +87,8 @@ tests, from a minimal counter to a state machine and a block library. The
 
 ## Compatibility
 
-SDK 0.5.32 is tested with firmware 0.20.1 and `micrortu_tool` 0.5.1.
+SDK 0.5.32 needs Rust 1.88 or newer, and is tested with firmware 0.20.1 and
+`micrortu_tool` 0.5.1. Applications may use any Rust edition.
 [`Shared::cycle_counter`][cycle-counter]
 needs firmware 0.19.0 or newer.
 

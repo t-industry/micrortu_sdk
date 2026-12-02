@@ -93,10 +93,11 @@ fn insert<T: PartialEq>(
 ) -> Result<(), Loc> {
     let key = (block_name.to_string(), crate_name());
     let mut map = map.lock().expect("poison");
-    if let Some(prev) = map.get(&key) {
-        if prev.loc != loc && prev.value != value {
-            return Err(prev.loc.clone());
-        }
+    if let Some(prev) = map.get(&key)
+        && prev.loc != loc
+        && prev.value != value
+    {
+        return Err(prev.loc.clone());
     }
     map.insert(key, Entry { value, loc });
     Ok(())

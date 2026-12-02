@@ -166,15 +166,15 @@ pub fn register_block(input: TokenStream) -> TokenStream {
             use super::#step_fn as step_fn;
             use super::#block_type as _BLOCK_TYPE;
 
-            #[no_mangle]
+            #[unsafe(no_mangle)]
             extern "C" fn #factory_name(shared: &FactoryInput) -> Option<&'static mut _BLOCK_TYPE> {
                 factory_fn(shared)
             }
-            #[no_mangle]
+            #[unsafe(no_mangle)]
             extern "C" fn #init_name(shared: &mut Shared, block: &mut _BLOCK_TYPE) -> StepResult {
                 #init_call
             }
-            #[no_mangle]
+            #[unsafe(no_mangle)]
             extern "C" fn #step_name(shared: &mut Shared, block: &mut _BLOCK_TYPE) -> StepResult {
                 step_fn(shared, block)
             }

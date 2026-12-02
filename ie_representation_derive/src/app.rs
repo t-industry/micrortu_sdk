@@ -5,10 +5,9 @@ use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use syn::{
-    bracketed,
+    Ident, LitBool, Path, Token, bracketed,
     parse::{Parse, ParseStream},
     punctuated::Punctuated,
-    Ident, LitBool, Path, Token,
 };
 
 /// Parsed `app!` options, each at most once.
@@ -50,7 +49,7 @@ impl Parse for AppArgs {
                         key.span(),
                         "unknown option; app! takes `init = path`, `blocks = [name, ...]` \
                          and `panic_handler = bool`",
-                    ))
+                    ));
                 }
             }
             if !input.is_empty() {

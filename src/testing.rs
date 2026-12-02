@@ -63,9 +63,9 @@
 use std::{boxed::Box, format, string::String, vec, vec::Vec};
 
 use crate::{
-    ie_base::{generic_ie::IEMeta, IeType, SmallIE},
-    BlockPorts, Direction, FactoryInput, NativeBindingDefinition, Shared, StepResult,
-    BINDINGS_BYTES_CAP,
+    BINDINGS_BYTES_CAP, BlockPorts, Direction, FactoryInput, NativeBindingDefinition, Shared,
+    StepResult,
+    ie_base::{IeType, SmallIE, generic_ie::IEMeta},
 };
 
 type Factory<T> = fn(&FactoryInput) -> Option<&'static mut T>;

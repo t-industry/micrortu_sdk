@@ -8,6 +8,8 @@ SDK you add your own, written in Rust and compiled to one wasm blob that
 
 ## Tools
 
+Rust 1.88 or newer, with the wasm target:
+
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo install cargo-generate   # or use `micrortu_tool new`

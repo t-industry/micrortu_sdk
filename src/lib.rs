@@ -34,7 +34,7 @@ union Exported {
 
 /// The buffer the device passes values through: [`FactoryInput`] to
 /// factories, [`Shared`] to `init` and `step`.
-#[no_mangle]
+#[unsafe(no_mangle)]
 static mut SHARED: MaybeUninit<Exported> = MaybeUninit::zeroed();
 
 pub mod bump_allocator;

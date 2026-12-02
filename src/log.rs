@@ -52,7 +52,7 @@ pub struct LogWriter;
 fn log_append(len: u64, b1: u64, b2: u64, b3: u64, b4: u64, b5: u64,
     b6: u64, b7: u64, b8: u64, b9: u64, b10: u64, b11: u64,
     b12: u64, b13: u64, b14: u64, b15: u64) {
-    extern "C" {
+    unsafe extern "C" {
         fn log_append(len: u64, b1: u64, b2: u64, b3: u64, b4: u64, b5: u64,
             b6: u64, b7: u64, b8: u64, b9: u64, b10: u64, b11: u64,
             b12: u64, b13: u64, b14: u64, b15: u64);
@@ -66,7 +66,7 @@ fn log_append(len: u64, b1: u64, b2: u64, b3: u64, b4: u64, b5: u64,
 /// (1 error ... 5 trace).
 #[cfg(all(target_arch = "wasm32", not(feature = "micrortu_sdk_internal")))]
 pub fn log_emit(level: i64) {
-    extern "C" {
+    unsafe extern "C" {
         fn log_emit(level: i64);
     }
     unsafe { log_emit(level) }
