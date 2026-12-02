@@ -1,3 +1,20 @@
+// The README links to docs.rs, for GitHub and crates.io. These definitions of
+// its link labels come first, and the first definition of a label wins: docs
+// built with `cargo doc` link to themselves.
+//! [guide]: crate::guide
+//! [guide-getting-started]: crate::guide::getting_started
+//! [guide-how-blocks-run]: crate::guide::how_blocks_run
+//! [guide-ports-and-params]: crate::guide::ports_and_params
+//! [guide-values-and-quality]: crate::guide::values_and_quality
+//! [guide-state-and-time]: crate::guide::state_and_time
+//! [guide-configuration]: crate::guide::configuration
+//! [guide-logging]: crate::guide::logging
+//! [guide-testing]: crate::guide::testing
+//! [guide-libraries]: crate::guide::libraries
+//! [guide-size-and-limits]: crate::guide::size_and_limits
+//! [guide-troubleshooting]: crate::guide::troubleshooting
+//! [guide-abi]: crate::guide::abi
+//! [cycle-counter]: crate::Shared::cycle_counter
 #![doc = include_str!("../README.md")]
 #![cfg_attr(not(test), no_std)]
 #![warn(missing_docs)]
@@ -23,6 +40,8 @@ static mut SHARED: MaybeUninit<Exported> = MaybeUninit::zeroed();
 pub mod bump_allocator;
 pub mod control;
 mod getters_setters;
+#[cfg(any(doc, doctest))]
+pub mod guide;
 #[cfg(not(target_os = "none"))]
 pub mod heap;
 pub mod log;

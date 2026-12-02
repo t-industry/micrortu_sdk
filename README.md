@@ -3,155 +3,119 @@
 [![crates.io](https://img.shields.io/crates/v/micrortu_sdk.svg)](https://crates.io/crates/micrortu_sdk)
 [![Documentation](https://docs.rs/micrortu_sdk/badge.svg)](https://docs.rs/micrortu_sdk)
 
-Provides utilities to create wasm blocks for MicroRTU.
+Write your own blocks of control logic for MicroRTU devices, in Rust. The
+blocks compile to one wasm blob, which `micrortu_tool` packages with the
+project file; the device runs them alongside its native blocks.
 
-Documentation can be generated via `cargo doc --open` command.
+## Quick start
 
-## Template
-
-To generate a simple project, use that command. You should have [cargo-generate]
-installed.
-
-```bash
-cargo generate --git https://github.com/t-industry/micrortu_sdk
+```sh
+rustup target add wasm32-unknown-unknown
+micrortu_tool new --kind rust --name my_app --firmware 0.20.1 --target URTU_V_0_2 --dest .
+cd my_app
+cargo build --release
+cargo test-host
+micrortu_tool config --project-file project.json5 \
+    --blob target/wasm32-unknown-unknown/release/my_app.wasm --output app.bin.deflate
 ```
 
-[cargo-generate]: https://github.com/cargo-generate/cargo-generate
+or start from the template with [cargo-generate]:
+`cargo generate --git https://github.com/t-industry/micrortu_sdk template`.
 
-## Example
-
-This is a basic example of a block that adds two numbers.
+## A block
 
 ```rust
-use micrortu_sdk::{BlockPorts, FactoryInput, Shared, StepResult, params, ports, register_block};
-use static_cell::StaticCell;
+#![cfg_attr(not(test), no_std)]
 
-pub struct Counter;
+mod counter {
+    use micrortu_sdk::{ports, register_block, FactoryInput, Shared, StepResult};
 
-ports! {
-    #[block_names(counter)]
-    pub struct Ports {
-      count: TI13 InOut 1 1,
+    pub struct Counter;
+
+    ports! {
+        #[block_names(counter)]
+        pub struct Ports {
+            /// counts the steps
+            count: TI13 InOut 1 1,
+        }
     }
-}
-params! {
-    #[block_names(counter)]
-    pub struct Params {}
-}
 
-pub fn factory(_: &FactoryInput) -> Option<&'static mut Counter> {
-    static COUTNER: StaticCell<Counter> = StaticCell::new();
-    Some(COUTNER.init(Counter))
-}
+    pub fn factory(_: &FactoryInput) -> Option<&'static mut Counter> {
+        Some(micrortu_sdk::alloc(Counter))
+    }
 
-pub fn init(_: &mut Shared, _: &mut Counter) -> StepResult {
-    0
-}
+    pub fn step(shared: &mut Shared, _: &mut Counter) -> StepResult {
+        let ports = shared.ports::<Ports>();
+        ports.count.value += 1.0;
+        0
+    }
 
-pub fn step(shared: &mut Shared, _: &mut Counter) -> StepResult {
-    let ports = Ports::parse(&mut shared.latched_ports[..]);
-
-    ports.count.value += 1.;
-
-    0
+    register_block!(Counter, counter, factory, step);
 }
 
-register_block!(Counter, counter, factory, init, step);
+micrortu_sdk::app!(blocks = [counter]);
+# fn main() {}
 ```
 
-`shared.cycle_counter` counts the cycles of the block's logic process: 0 in
-`init` and in the first step, then 1, 2, 3, ... whatever the process period
-(base control periods divided by `control_period_multiplier`). It is available
-since SDK 0.5.25 (firmware 0.19.0).
+In the project file, the block is used like a native one:
 
-The final crate must also call `micrortu_sdk::finalize!();` at the top level,
-after all block registrations. It embeds the metadata and binding tables the
-firmware reads.
-
-## Block Libraries
-
-Blocks can live in ordinary library crates and be reused from other crates. A
-library defines blocks as in the example above and closes with
-`export_blocks!()` instead of `finalize!()`. The consuming crate registers
-them with `import_blocks!`:
-
-```rust,ignore
-// in the library crate, after the block definitions
-micrortu_sdk::export_blocks!(counter);
-
-// in the final crate
-micrortu_sdk::import_blocks!(my_library::counter);
-micrortu_sdk::finalize!(counter);
+```json5
+{ "name": "counter1", "type_id": "counter", "is_wasm": true,
+  "port_binding": { "count": [{ "name": "count" }] } }
 ```
 
-Both closing macros optionally take the complete list of block names and fail
-the build unless it matches the registered blocks. Libraries can also import
-blocks from other libraries and re-export them alongside their own.
+## Learn more
 
-## WASM Binary Layout for Non-Rust builds
+The [guide] walks through everything, in order:
 
-If you don't want to use Rust and `micrortu_sdk` macros, you can still create a
-wasm block for MicroRTU. The binary layout of the wasm blob must be as follows:
+1. [Getting started][guide-getting-started]
+2. [How blocks run][guide-how-blocks-run]
+3. [Ports and params][guide-ports-and-params]
+4. [Values and quality][guide-values-and-quality]
+5. [State and time][guide-state-and-time]
+6. [Configuration][guide-configuration]
+7. [Logging][guide-logging]
+8. [Testing][guide-testing]
+9. [Libraries][guide-libraries]
+10. [Size and limits][guide-size-and-limits]
+11. [Troubleshooting][guide-troubleshooting]
+12. [ABI][guide-abi], for blocks not written in Rust
 
-To define block `block_name`, that can be later referenced in MicroRTU
-configuration, you need export 3 functions from your final wasm blob.
+The [examples] are complete applications, each with its project file and
+tests, from a minimal counter to a state machine and a block library. The
+[template] is what `micrortu_tool new` starts from.
 
-### Required Exports
+## Compatibility
 
-#### `init`
+SDK 0.5.32 is tested with firmware 0.20.1 and `micrortu_tool` 0.5.1.
+[`Shared::cycle_counter`][cycle-counter]
+needs firmware 0.19.0 or newer.
 
-`init` function with signature `() -> ()`.
+## Features
 
-#### `SHARED`
+- `log_max_level_off`, `log_max_level_error`, `log_max_level_warn`,
+  `log_max_level_info`, `log_max_level_debug`: compile out the log calls above
+  a level, to save package size.
+- `std`, `micrortu_sdk_internal`: for the firmware and `micrortu_tool`.
 
-`SHARED` symbol, aligned to 8 bytes, and must be valid for reads and writes for
-at least 512 bytes.
+## License
 
-#### `COLLECTED_STRINGS`
+MIT or Apache-2.0, at your option.
 
-It should be `&[u8]`, which is a pointer to the start and length of the slice.
-It should point to all names of the ports and params, concatenated.
-`name_offset` and `name_len` are relative to this slice.
-
-#### `factory_{block_name}`
-
-`factory_{block_name}` is a function that will be called to produce a wasm
-block. It's signature should be `(i32) -> i32` and code must ensure it follows
-Rust's semantics of that signagure:
-
-```ignore
-for<'a> extern "C" fn(&'a FactoryInput) -> Option<&'static mut BlockName>;
-```
-
-Where `BlockName` is your block's type.
-
-#### `init_{block_name}`
-
-`init_{block_name}` is a function that will be called before `step`. It's
-signature should be `(i32, i32) -> i32` and code must ensure it follows Rust's
-semantics of that signagure:
-
-```ignore
-for<'a> extern "C" fn(&'a mut Shared, &'a mut BlockName) -> StepResult;
-```
-
-#### `step_{block_name}`
-
-`step_{block_name}` is a function that will be called to make a "step". It's
-signature should be `(i32, i32) -> i32` and code must ensure it follows Rust's
-semantics of that signature:
-
-```ignore
-for<'a> extern "C" fn(&'a mut Shared, &'a mut BlockName) -> StepResult;
-```
-
-### `ports_{block_name}` and `params_{block_name}`
-
-There also must be exports for ports and params of type `&[BindingDefinition]`,
-which is [i32; 2] in memory - pointer to the start and length of the slice.
-
-## Environment Variables
-
-`MICRORTU_BAIL_ON_DUPLICATES` - if set, compiler will check for duplicate
-port/param definitions, confs and blocks themselves. If not set, last definition
-would be used.
+[cargo-generate]: https://github.com/cargo-generate/cargo-generate
+[guide]: https://docs.rs/micrortu_sdk/latest/micrortu_sdk/guide/index.html
+[guide-getting-started]: https://docs.rs/micrortu_sdk/latest/micrortu_sdk/guide/getting_started/index.html
+[guide-how-blocks-run]: https://docs.rs/micrortu_sdk/latest/micrortu_sdk/guide/how_blocks_run/index.html
+[guide-ports-and-params]: https://docs.rs/micrortu_sdk/latest/micrortu_sdk/guide/ports_and_params/index.html
+[guide-values-and-quality]: https://docs.rs/micrortu_sdk/latest/micrortu_sdk/guide/values_and_quality/index.html
+[guide-state-and-time]: https://docs.rs/micrortu_sdk/latest/micrortu_sdk/guide/state_and_time/index.html
+[guide-configuration]: https://docs.rs/micrortu_sdk/latest/micrortu_sdk/guide/configuration/index.html
+[guide-logging]: https://docs.rs/micrortu_sdk/latest/micrortu_sdk/guide/logging/index.html
+[guide-testing]: https://docs.rs/micrortu_sdk/latest/micrortu_sdk/guide/testing/index.html
+[guide-libraries]: https://docs.rs/micrortu_sdk/latest/micrortu_sdk/guide/libraries/index.html
+[guide-size-and-limits]: https://docs.rs/micrortu_sdk/latest/micrortu_sdk/guide/size_and_limits/index.html
+[guide-troubleshooting]: https://docs.rs/micrortu_sdk/latest/micrortu_sdk/guide/troubleshooting/index.html
+[guide-abi]: https://docs.rs/micrortu_sdk/latest/micrortu_sdk/guide/abi/index.html
+[cycle-counter]: https://docs.rs/micrortu_sdk/latest/micrortu_sdk/struct.Shared.html#structfield.cycle_counter
+[examples]: https://github.com/t-industry/micrortu_sdk/tree/main/examples
+[template]: https://github.com/t-industry/micrortu_sdk/tree/main/template
