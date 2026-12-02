@@ -14,6 +14,4 @@ lto = true
 codegen-units = 1
 
 [dependencies]
-micrortu_sdk = "0.5.31"
-static_cell = "2.1.1"
-
+micrortu_sdk = "0.5.32"
