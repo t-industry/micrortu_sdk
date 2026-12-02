@@ -26,12 +26,13 @@ ignore = ["Cargo.toml", "src", ".cargo", "project-wasm.json5"]
 prompt = "Enter target firmware_version"
 type = "string"
 regex = "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
-default = "0.20.0" # keep as the latest fw version
+default = "0.20.1" # keep as the latest fw version
 # Only versions the current micrortu_tool release can build: a project's
 # firmware must share the minor version of the tool's built-in loader and have
-# a patch no higher than it (micrortu_tool 0.5.x builds 0.20.0; 0.19.x
-# projects need micrortu_tool 0.4).
+# a patch no higher than it (micrortu_tool 0.5.1 builds 0.20.0 and 0.20.1;
+# 0.19.x projects need micrortu_tool 0.4).
 choices = [
+  "0.20.1",
   "0.20.0",
 ]
 
