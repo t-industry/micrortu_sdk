@@ -4,16 +4,34 @@ use crate::{
     generic_ie::IEMeta, QualityDescriptor, TI136, TI137, TI138, TI139, TI200, TI201, TI202, TI203,
 };
 
+// Block code names IE types by these aliases, as `ports!` and the project
+// file do; the IEC names are kept for the firmware.
+
+/// TI1, single point: `value.spi()` is the state, `value` holds the quality.
 pub type TI1 = crate::M_SP_NA_1;
+/// TI3, double point: `value.dpi()` is the [`DPI`](crate::DPI) state, `value`
+/// holds the quality.
 pub type TI3 = crate::M_DP_NA_1;
+/// TI11, measured value, scaled: `value: i16`, `qds`.
 pub type TI11 = crate::M_ME_NB_1;
+/// TI13, measured value, floating point: `value: f32`, `qds`.
 pub type TI13 = crate::M_ME_NE_1;
+/// TI15, integrated total (counter): `value: i32`, `seq` with the CA, CY and
+/// IV flags.
 pub type TI15 = crate::M_IT_NA_1;
+/// TI45, single command: `value.scs()` is the command.
 pub type TI45 = crate::C_SC_NA_1;
+/// TI46, double command: `dco.dcs()` is the [`DCS`](crate::DCS) command.
 pub type TI46 = crate::C_DC_NA_1;
+/// TI49, set-point command, scaled: `value: i16`, `qos`.
 pub type TI49 = crate::C_SE_NB_1;
+/// TI50, set-point command, floating point: `value: f32`, `qos`.
 pub type TI50 = crate::C_SE_NC_1;
+/// TI111, parameter of measured values, scaled: `value: i16`; its kind is
+/// set by `new(value, kpa)`.
 pub type TI111 = crate::P_ME_NB_1;
+/// TI112, parameter of measured values, floating point: `value: f32`; its
+/// kind is set by `new(value, kpa)`.
 pub type TI112 = crate::P_ME_NC_1;
 
 #[repr(u8)]

@@ -41,7 +41,9 @@ pub struct M_ME_NB_1 {
     pub qds: QDS,
 }
 
-/// TI13, `M_ME_NC_1`, Measured value, short floating point number
+/// TI13, Measured value, short floating point number (IEC `M_ME_NC_1`;
+/// named `M_ME_NE_1` here for historical reasons: use the [`TI13`](crate::TI13)
+/// alias)
 #[repr(C, packed)]
 #[derive(Debug, Clone, Copy, Default, ConstDefault, PartialEq)] //
 #[derive(IntoBytes, FromBytes, Immutable, KnownLayout)] //
