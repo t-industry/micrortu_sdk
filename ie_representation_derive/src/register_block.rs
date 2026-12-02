@@ -7,11 +7,17 @@ use syn::{
 
 use crate::state::{set_block, BlockFns, Loc};
 
+/// The device looks a block up by its exports `factory_<name>`, `init_<name>`
+/// and `step_<name>`, in 32-byte names: longer type ids fail to load with
+/// `TypeIdTooLong`.
+const MAX_BLOCK_NAME_LEN: usize = 32 - "factory_".len();
+
 struct RegisterBlockInput {
     block_type: Ident,
     block_name: Ident,
     factory_fn: Ident,
-    init_fn: Ident,
+    /// `None` in the 4-argument form: `init` returns 0.
+    init_fn: Option<Ident>,
     step_fn: Ident,
 }
 
@@ -23,9 +29,26 @@ impl Parse for RegisterBlockInput {
         input.parse::<Token![,]>()?;
         let factory_fn = input.parse()?;
         input.parse::<Token![,]>()?;
-        let init_fn = input.parse()?;
-        input.parse::<Token![,]>()?;
-        let step_fn = input.parse()?;
+        let fourth: Ident = input.parse()?;
+        let fifth = if input.peek(Token![,]) && input.peek2(Ident) {
+            input.parse::<Token![,]>()?;
+            Some(input.parse::<Ident>()?)
+        } else {
+            None
+        };
+        if input.peek(Token![,]) {
+            input.parse::<Token![,]>()?;
+        }
+        if !input.is_empty() {
+            return Err(input.error(
+                "expected register_block!(Type, name, factory, step) or \
+                 register_block!(Type, name, factory, init, step)",
+            ));
+        }
+        let (init_fn, step_fn) = match fifth {
+            Some(step) => (Some(fourth), step),
+            None => (None, fourth),
+        };
 
         Ok(Self {
             block_type,
@@ -55,10 +78,13 @@ pub fn register_block(input: TokenStream) -> TokenStream {
         .to_compile_error()
         .into();
     }
-    if block_name_str.len() > 32 {
+    if block_name_str.len() > MAX_BLOCK_NAME_LEN {
         return syn::Error::new_spanned(
             block_name,
-            "Block name must be at most 32 characters long",
+            format!(
+                "Block name must be at most {MAX_BLOCK_NAME_LEN} characters long: the device \
+                 looks the block up as `factory_<name>` in a 32-byte export name"
+            ),
         )
         .to_compile_error()
         .into();
@@ -80,7 +106,9 @@ pub fn register_block(input: TokenStream) -> TokenStream {
     let fns = BlockFns {
         block_type: block_type.to_string(),
         factory: factory_fn.to_string(),
-        init: init_fn.to_string(),
+        init: init_fn
+            .as_ref()
+            .map_or_else(|| "<none>".to_string(), |init| init.to_string()),
         step: step_fn.to_string(),
     };
     if let Err(prev) = set_block(&block_name_str, fns, Loc::of(block_name.span())) {
@@ -97,13 +125,44 @@ pub fn register_block(input: TokenStream) -> TokenStream {
     let init_name = Ident::new(&format!("init_{block_name}"), block_name.span());
     let step_name = Ident::new(&format!("step_{block_name}"), block_name.span());
 
+    let (init_use, init_call) = match &init_fn {
+        Some(init_fn) => (
+            quote! { use super::#init_fn as init_fn; },
+            quote! { init_fn(shared, block) },
+        ),
+        None => (quote! {}, quote! { let _ = (shared, block); 0 }),
+    };
+
+    // Elsewhere than on wasm32 the functions are only checked against their
+    // signatures, which also keeps them from looking unused in host builds.
+    // The firmware registers its native blocks with placeholder names.
+    let host_check = if cfg!(feature = "micrortu_sdk_internal") {
+        quote! {}
+    } else {
+        let init_check = init_fn.as_ref().map(|init_fn| {
+            quote! {
+                let _: fn(&mut ::micrortu_sdk::Shared, &mut #block_type) -> ::micrortu_sdk::StepResult = #init_fn;
+            }
+        });
+        quote! {
+            #[cfg(not(target_arch = "wasm32"))]
+            const _: () = {
+                let _: fn(&::micrortu_sdk::FactoryInput) -> ::core::option::Option<&'static mut #block_type> = #factory_fn;
+                #init_check
+                let _: fn(&mut ::micrortu_sdk::Shared, &mut #block_type) -> ::micrortu_sdk::StepResult = #step_fn;
+            };
+        }
+    };
+
     let output = quote! {
+        #host_check
+
         #[cfg(target_arch = "wasm32")]
         mod #module_name {
             use ::micrortu_sdk::{Shared, StepResult, FactoryInput};
 
             use super::#factory_fn as factory_fn;
-            use super::#init_fn as init_fn;
+            #init_use
             use super::#step_fn as step_fn;
             use super::#block_type as _BLOCK_TYPE;
 
@@ -113,7 +172,7 @@ pub fn register_block(input: TokenStream) -> TokenStream {
             }
             #[no_mangle]
             extern "C" fn #init_name(shared: &mut Shared, block: &mut _BLOCK_TYPE) -> StepResult {
-                init_fn(shared, block)
+                #init_call
             }
             #[no_mangle]
             extern "C" fn #step_name(shared: &mut Shared, block: &mut _BLOCK_TYPE) -> StepResult {

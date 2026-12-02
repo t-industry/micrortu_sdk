@@ -159,3 +159,20 @@ pub fn mark_finalized(loc: Loc) -> Result<(), Loc> {
         }
     }
 }
+
+/// The blocks of the current crate that have `params!` but are not
+/// registered, with the location of the `params!`: likely a typo when a
+/// registered block has none.
+pub fn unregistered_params() -> Vec<(String, Loc)> {
+    let krate = crate_name();
+    let blocks = BLOCKS.lock().expect("poison");
+    PARAMS
+        .lock()
+        .expect("poison")
+        .iter()
+        .filter(|((name, entry_crate), _)| {
+            *entry_crate == krate && !blocks.contains_key(&(name.clone(), krate.clone()))
+        })
+        .map(|((name, _), entry)| (name.clone(), entry.loc.clone()))
+        .collect()
+}

@@ -128,6 +128,30 @@ impl Parse for Port {
     }
 }
 
+/// The `///` doc comment of a port or param, as its description in the block
+/// metadata: one leading space dropped from each line, trimmed.
+fn doc_description(attrs: &[Attribute]) -> String {
+    let lines: Vec<String> = attrs
+        .iter()
+        .filter_map(|attr| match &attr.meta {
+            Meta::NameValue(nv) if nv.path.is_ident("doc") => match &nv.value {
+                syn::Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(doc),
+                    ..
+                }) => Some(doc.value()),
+                _ => None,
+            },
+            _ => None,
+        })
+        .flat_map(|doc| {
+            doc.lines()
+                .map(|line| line.strip_prefix(' ').unwrap_or(line).to_string())
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    lines.join("\n").trim().to_string()
+}
+
 struct PortsInput {
     attrs: Vec<Attribute>,
     block_names: Vec<Ident>,
@@ -276,7 +300,7 @@ pub fn bindings(input: TokenStream, is_ports: bool) -> TokenStream {
         let binding = micrortu_build_utils::Port {
             name: name_str.clone(),
             typ: port.typ,
-            description: String::new(),
+            description: doc_description(&port.attrs),
             direction,
             required: !is_optional,
             min: NonZeroU8::new(min_size).unwrap_or(NonZeroU8::MIN), // will be compiler error

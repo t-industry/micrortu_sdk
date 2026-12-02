@@ -7,7 +7,9 @@ use quote::{format_ident, quote};
 use semver::Version;
 use syn::{parse::Parser, punctuated::Punctuated, Ident, Token};
 
-use crate::state::{get_block_conf, get_ports_params, mark_finalized, registered_blocks, Loc};
+use crate::state::{
+    get_block_conf, get_ports_params, mark_finalized, registered_blocks, unregistered_params, Loc,
+};
 
 const MINIMUM_FIRMWARE_VERSION: (u8, u8, u8) = (0, 0, 0);
 
@@ -80,26 +82,30 @@ fn binding_tokens(
 }
 
 pub fn finalize(input: TokenStream) -> TokenStream {
-    expand(input, true)
+    expand(input, true, "finalize!")
+}
+
+/// `finalize!` as part of another macro, named `macro_name` in errors.
+pub fn finalize_as(input: TokenStream, macro_name: &str) -> TokenStream {
+    expand(input, true, macro_name)
 }
 
 pub fn export_blocks(input: TokenStream) -> TokenStream {
-    expand(input, false)
+    expand(input, false, "export_blocks!")
 }
 
-fn expand(input: TokenStream, emit_symbols: bool) -> TokenStream {
-    match try_expand(input, emit_symbols) {
+fn expand(input: TokenStream, emit_symbols: bool, macro_name: &str) -> TokenStream {
+    match try_expand(input, emit_symbols, macro_name) {
         Ok(tokens) => tokens,
         Err(err) => err.to_compile_error().into(),
     }
 }
 
-fn try_expand(input: TokenStream, emit_symbols: bool) -> syn::Result<TokenStream> {
-    let macro_name = if emit_symbols {
-        "finalize!"
-    } else {
-        "export_blocks!"
-    };
+fn try_expand(
+    input: TokenStream,
+    emit_symbols: bool,
+    macro_name: &str,
+) -> syn::Result<TokenStream> {
     let blocks = collect_blocks(input, macro_name)?;
     let replay_macros = replay_macro_tokens(&blocks)?;
     let symbols = if emit_symbols {
@@ -120,7 +126,7 @@ fn collect_blocks(input: TokenStream, macro_name: &str) -> syn::Result<Vec<Block
     if let Err(prev) = mark_finalized(Loc::of(Span::call_site())) {
         return Err(syn::Error::new(
             Span::call_site(),
-            format!("finalize! or export_blocks! is already invoked at {prev}"),
+            format!("app!, finalize! or export_blocks! is already invoked at {prev}"),
         ));
     }
 
@@ -143,9 +149,26 @@ fn collect_blocks(input: TokenStream, macro_name: &str) -> syn::Result<Vec<Block
         ));
     }
 
+    // A block without `params!` has no params, unless a `params!` names a
+    // block that isn't registered: then it was likely meant for this one.
+    let unregistered = unregistered_params();
     let mut blocks = Vec::new();
     for (name, loc) in &registered {
         let (ports, params) = get_ports_params(name);
+        let params = match (params, unregistered.first()) {
+            (Some(params), _) => params,
+            (None, None) => Vec::new(),
+            (None, Some((other, other_loc))) => {
+                return Err(syn::Error::new(
+                    Span::call_site(),
+                    format!(
+                        "block `{name}` (registered at {loc}) has no params!, while the \
+                         params! at {other_loc} names `{other}`, which is not registered; \
+                         name `{name}` in its #[block_names(...)], or register `{other}`"
+                    ),
+                ));
+            }
+        };
         let missing = |kind: &str| {
             syn::Error::new(
                 Span::call_site(),
@@ -161,7 +184,7 @@ fn collect_blocks(input: TokenStream, macro_name: &str) -> syn::Result<Vec<Block
             description: String::new(),
             semver_requirement: None,
             ports: ports.ok_or_else(|| missing("ports!"))?,
-            params: params.ok_or_else(|| missing("params!"))?,
+            params,
             block_conf: get_block_conf(name),
         });
     }
