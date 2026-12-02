@@ -1,0 +1,33 @@
+{
+    "firmware_version": "0.20.1",
+    "target": "URTU_V_0_2",
+    "version": [0, 0, 1],
+    "base_control_period_milliseconds": 100,
+    "address_space": [
+        { "name": "setpoint", "ca": [1, 1], "ioa": [0, 0, 1], "ti": 13, "initial_value": 20.0 },
+        { "name": "setpoint_limited", "ca": [1, 1], "ioa": [0, 0, 2], "ti": 13, "initial_value": 20.0 },
+        { "name": "setpoint_min", "ca": [1, 1], "ioa": [0, 1, 1], "ti": 112, "constant": 5.0 },
+        { "name": "setpoint_max", "ca": [1, 1], "ioa": [0, 1, 2], "ti": 112, "constant": 35.0 },
+    ],
+    "process_list": [
+        {
+            "name": "p1",
+            "control_period_multiplier": 10,
+            "block_instances": [
+                {
+                    "name": "setpoint_limit",
+                    "type_id": "limit",
+                    "is_wasm": true,
+                    "port_binding": {
+                        "x": [{ "name": "setpoint" }],
+                        "y": [{ "name": "setpoint_limited" }],
+                    },
+                    "param_binding": {
+                        "lo": [{ "name": "setpoint_min" }],
+                        "hi": [{ "name": "setpoint_max" }],
+                    },
+                },
+            ],
+        },
+    ],
+}

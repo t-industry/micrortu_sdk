@@ -1,0 +1,13 @@
+[package]
+name = "run_time_counter"
+description = "Operating hours of equipment: persistence and a self-clearing reset command"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+micrortu_sdk.workspace = true

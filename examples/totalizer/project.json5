@@ -1,0 +1,38 @@
+{
+    "firmware_version": "0.20.1",
+    "target": "URTU_V_0_2",
+    "version": [0, 0, 1],
+    "base_control_period_milliseconds": 100,
+    "address_space": [
+        { "name": "flow", "ca": [1, 1], "ioa": [0, 0, 1], "ti": 13, "initial_value": 0.0, "eu": "l/min" },
+        { "name": "volume", "ca": [1, 1], "ioa": [0, 0, 2], "ti": 15, "initial_value": 0, "eu": "l",
+          "persist": true, "deadband": 1 },
+        { "name": "per_minute", "ca": [1, 1], "ioa": [0, 1, 1], "ti": 112, "constant": 0.016666668 },
+    ],
+    "doc": {
+        "flow": { "desc": "water flow" },
+        "volume": { "desc": "water pumped" },
+        "per_minute": { "desc": "1/60: per minute to per second" },
+    },
+    "process_list": [
+        {
+            "name": "metering",
+            "control_period_multiplier": 10,
+            "block_instances": [
+                {
+                    "name": "water_total",
+                    "type_id": "totalizer",
+                    "is_wasm": true,
+                    "port_binding": {
+                        "x": [{ "name": "flow" }],
+                        "y": [{ "name": "volume" }],
+                    },
+                    // the rate is l/min, the total in l: k = 1/60
+                    "param_binding": {
+                        "k": [{ "name": "per_minute" }],
+                    },
+                },
+            ],
+        },
+    ],
+}

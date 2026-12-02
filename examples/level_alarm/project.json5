@@ -1,0 +1,45 @@
+{
+    "firmware_version": "0.20.1",
+    "target": "URTU_V_0_2",
+    "version": [0, 0, 1],
+    "base_control_period_milliseconds": 100,
+    "address_space": [
+        { "name": "level", "ca": [1, 1], "ioa": [0, 0, 1], "ti": 13, "initial_value": 50.0, "eu": "%" },
+        { "name": "level_high", "ca": [1, 1], "ioa": [0, 0, 2], "ti": 1, "initial_value": 0 },
+        { "name": "level_low", "ca": [1, 1], "ioa": [0, 0, 3], "ti": 1, "initial_value": 0 },
+        { "name": "level_high_limit", "ca": [1, 1], "ioa": [0, 1, 1], "ti": 112, "initial_value": 90.0, "persist": true, "deadband": 0.1 },
+        { "name": "level_low_limit", "ca": [1, 1], "ioa": [0, 1, 2], "ti": 112, "initial_value": 10.0, "persist": true, "deadband": 0.1 },
+    ],
+    "doc": {
+        "level": { "desc": "tank level" },
+        "level_high": { "desc": "tank level high" },
+        "level_low": { "desc": "tank level low" },
+        "level_high_limit": { "desc": "high level alarm limit" },
+        "level_low_limit": { "desc": "low level alarm limit" },
+    },
+    "process_list": [
+        {
+            "name": "alarms",
+            "control_period_multiplier": 10,
+            "block_instances": [
+                {
+                    "name": "tank_level_alarm",
+                    "type_id": "level_alarm",
+                    "is_wasm": true,
+                    // fixed when the application is built
+                    "configuration": { "band": 2.0, "delay_s": 30 },
+                    "port_binding": {
+                        "x": [{ "name": "level" }],
+                        "high_alarm": [{ "name": "level_high" }],
+                        "low_alarm": [{ "name": "level_low" }],
+                    },
+                    // set by the operator
+                    "param_binding": {
+                        "high": [{ "name": "level_high_limit" }],
+                        "low": [{ "name": "level_low_limit" }],
+                    },
+                },
+            ],
+        },
+    ],
+}

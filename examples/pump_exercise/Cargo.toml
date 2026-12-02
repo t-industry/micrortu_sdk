@@ -1,0 +1,13 @@
+[package]
+name = "pump_exercise"
+description = "Exercise an idle pump: a state machine with persisted countdown"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+micrortu_sdk.workspace = true

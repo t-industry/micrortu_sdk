@@ -1,0 +1,13 @@
+[package]
+name = "totalizer"
+description = "A running total in whole units from a rate: logic and glue apart, tested"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+micrortu_sdk.workspace = true

@@ -1,0 +1,47 @@
+{
+    "firmware_version": "0.20.1",
+    "target": "URTU_V_0_2",
+    "version": [0, 0, 1],
+    "base_control_period_milliseconds": 100,
+    "address_space": [
+        { "name": "t1", "ca": [1, 1], "ioa": [0, 0, 1], "ti": 13, "initial_value": 0.0, "eu": "°C" },
+        { "name": "t2", "ca": [1, 1], "ioa": [0, 0, 2], "ti": 13, "initial_value": 0.0, "eu": "°C" },
+        { "name": "k", "ca": [1, 1], "ioa": [0, 1, 1], "ti": 112, "initial_value": 1.0 },
+        { "name": "q", "ca": [1, 1], "ioa": [0, 1, 2], "ti": 112, "initial_value": -0.5 },
+    ],
+    "doc": {
+        "t1": { "desc": "A5, corrected" },
+        "t2": { "desc": "A6, corrected" },
+        "k":  { "desc": "correction gain" },
+        "q":  { "desc": "correction offset" },
+        "A5": { "desc": "temperature 1" },
+        "A6": { "desc": "temperature 2" },
+    },
+    "process_list": [
+        {
+            "name": "p1",
+            "control_period_multiplier": 10,
+            "block_instances": [
+                {
+                    "name": "correct",
+                    "type_id": "scale",
+                    "is_wasm": true,
+                    // the device's analog inputs, in and out in the same order
+                    "port_binding": {
+                        "x": [{ "name": "A5" }, { "name": "A6" }],
+                        "y": [{ "name": "t1" }, { "name": "t2" }],
+                        // `enable` is optional and left unbound
+                    },
+                    "param_binding": {
+                        "k": [{ "name": "k" }],
+                        "q": [{ "name": "q" }],
+                    },
+                },
+            ],
+        },
+    ],
+    "local_io": {
+        "A5": { "type": "NI1000", "range": [-40, 60] },
+        "A6": { "type": "NI1000", "range": [-40, 60] },
+    },
+}

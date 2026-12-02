@@ -1,0 +1,26 @@
+{
+    "firmware_version": "0.20.1",
+    "target": "URTU_V_0_2",
+    "version": [0, 0, 1],
+    "base_control_period_milliseconds": 100,
+    "address_space": [
+        { "name": "count", "ca": [1, 1], "ioa": [0, 0, 1], "ti": 13, "initial_value": 0.0 },
+    ],
+    "doc": {
+        "count": { "desc": "steps counted by counter1", "role": "CalculatedValue" },
+    },
+    "process_list": [
+        {
+            "name": "p1",
+            "control_period_multiplier": 10,
+            "block_instances": [
+                {
+                    "name": "counter1",
+                    "type_id": "counter",
+                    "is_wasm": true,
+                    "port_binding": { "count": [{ "name": "count" }] },
+                },
+            ],
+        },
+    ],
+}

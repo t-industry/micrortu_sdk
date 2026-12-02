@@ -1,0 +1,15 @@
+[package]
+name = "my_app"
+description = "An application using a block of a library"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+micrortu_sdk.workspace = true
+# only the blocks this application uses
+my_blocks = { path = "../my_blocks", features = ["limit"] }

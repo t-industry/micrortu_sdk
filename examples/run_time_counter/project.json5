@@ -1,0 +1,36 @@
+{
+    "firmware_version": "0.20.1",
+    "target": "URTU_V_0_2",
+    "version": [0, 0, 1],
+    "base_control_period_milliseconds": 100,
+    "address_space": [
+        { "name": "pump_running", "ca": [1, 1], "ioa": [0, 0, 1], "ti": 1, "initial_value": 0 },
+        // saved to flash when it moved by 0.1 h, restored at boot
+        { "name": "pump_hours", "ca": [1, 1], "ioa": [0, 0, 2], "ti": 13, "initial_value": 0.0,
+          "eu": "h", "persist": true, "deadband": 0.1 },
+        { "name": "pump_hours_clear", "ca": [1, 1], "ioa": [0, 1, 1], "ti": 45, "initial_value": 0 },
+    ],
+    "doc": {
+        "pump_running": { "desc": "the pump runs" },
+        "pump_hours": { "desc": "pump operating hours" },
+        "pump_hours_clear": { "desc": "reset the pump's operating hours" },
+    },
+    "process_list": [
+        {
+            "name": "equipment",
+            "control_period_multiplier": 10,
+            "block_instances": [
+                {
+                    "name": "pump_run_time",
+                    "type_id": "run_time_counter",
+                    "is_wasm": true,
+                    "port_binding": {
+                        "run": [{ "name": "pump_running" }],
+                        "clear": [{ "name": "pump_hours_clear" }],
+                        "hours": [{ "name": "pump_hours" }],
+                    },
+                },
+            ],
+        },
+    ],
+}

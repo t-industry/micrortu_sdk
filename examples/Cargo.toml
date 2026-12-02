@@ -1,0 +1,40 @@
+# The SDK's examples: each is a complete application with its project file,
+# built against the SDK in this repository. Outside it, depend on
+# `micrortu_sdk = "0.5"` instead.
+#
+#   cargo build --release        the wasm blobs
+#   cargo test-host              the tests
+#
+# Build one application with `-p`: cargo unifies the features of the crates it
+# builds together (see block_library).
+
+[workspace]
+members = [
+  "counter",
+  "scale",
+  "level_alarm",
+  "pulse_rate",
+  "totalizer",
+  "run_time_counter",
+  "pump_exercise",
+  "block_library/my_blocks",
+  "block_library/my_app",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+micrortu_sdk = { path = ".." }
+zerocopy = { version = "0.8", features = ["derive"] }
+
+[profile.release]
+panic = "abort"
+opt-level = "z"
+strip = true
+lto = true
+codegen-units = 1

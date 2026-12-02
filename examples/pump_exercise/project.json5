@@ -1,0 +1,52 @@
+{
+    "firmware_version": "0.20.1",
+    "target": "URTU_V_0_2",
+    "version": [0, 0, 1],
+    "base_control_period_milliseconds": 100,
+    "address_space": [
+        { "name": "exercise_enable", "ca": [1, 1], "ioa": [0, 0, 1], "ti": 45, "initial_value": 1 },
+        { "name": "pump_running", "ca": [1, 1], "ioa": [0, 0, 2], "ti": 1, "initial_value": 0 },
+        { "name": "pump_exercise_cmd", "ca": [1, 1], "ioa": [0, 0, 3], "ti": 45, "initial_value": 0 },
+        { "name": "pump_exercising", "ca": [1, 1], "ioa": [0, 0, 4], "ti": 1, "initial_value": 0 },
+        // saved when it moved by 10 minutes, restored at boot
+        { "name": "pump_exercise_wait", "ca": [1, 1], "ioa": [0, 0, 5], "ti": 136, "initial_value": 0,
+          "eu": "s", "persist": true, "deadband": 600 },
+        { "name": "pump_idle_h", "ca": [1, 1], "ioa": [0, 1, 1], "ti": 112, "initial_value": 168,
+          "eu": "h", "persist": true, "deadband": 1 },
+        { "name": "pump_exercise_s", "ca": [1, 1], "ioa": [0, 1, 2], "ti": 112, "initial_value": 30,
+          "eu": "s", "persist": true, "deadband": 1 },
+    ],
+    "doc": {
+        "exercise_enable": { "desc": "exercise the pump when idle" },
+        "pump_running": { "desc": "the pump runs" },
+        "pump_exercise_cmd": { "desc": "run the pump for an exercise" },
+        "pump_exercising": { "desc": "the pump is being exercised" },
+        "pump_exercise_wait": { "desc": "time to the next pump exercise" },
+        "pump_idle_h": { "desc": "idle time before a pump exercise" },
+        "pump_exercise_s": { "desc": "length of a pump exercise" },
+    },
+    "process_list": [
+        {
+            "name": "equipment",
+            "control_period_multiplier": 10,
+            "block_instances": [
+                {
+                    "name": "pump_exercise1",
+                    "type_id": "pump_exercise",
+                    "is_wasm": true,
+                    "port_binding": {
+                        "enable": [{ "name": "exercise_enable" }],
+                        "running": [{ "name": "pump_running" }],
+                        "pump": [{ "name": "pump_exercise_cmd" }],
+                        "exercising": [{ "name": "pump_exercising" }],
+                        "wait_s": [{ "name": "pump_exercise_wait" }],
+                    },
+                    "param_binding": {
+                        "idle_h": [{ "name": "pump_idle_h" }],
+                        "run_s": [{ "name": "pump_exercise_s" }],
+                    },
+                },
+            ],
+        },
+    ],
+}

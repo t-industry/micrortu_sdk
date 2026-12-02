@@ -1,0 +1,18 @@
+[package]
+name = "my_blocks"
+description = "A library of blocks, each behind its own feature"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# A plain library: the application is the cdylib.
+
+[features]
+# one feature per block: an application enables the blocks it uses, and only
+# those end up in its blob
+limit = []
+toggle = []
+
+[dependencies]
+micrortu_sdk.workspace = true

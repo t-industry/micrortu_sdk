@@ -1,0 +1,36 @@
+{
+    "firmware_version": "0.20.1",
+    "target": "URTU_V_0_2",
+    "version": [0, 0, 1],
+    "base_control_period_milliseconds": 100,
+    "address_space": [
+        { "name": "flow_pulses", "ca": [1, 1], "ioa": [0, 0, 1], "ti": 13, "initial_value": 0.0, "eu": "1/s" },
+        { "name": "rate_window", "ca": [1, 1], "ioa": [0, 1, 1], "ti": 112, "initial_value": 10.0, "eu": "s" },
+    ],
+    "doc": {
+        "flow_pulses": { "desc": "pulses of the flow meter per second" },
+        "rate_window": { "desc": "window of the pulse rate" },
+        "X1": { "desc": "flow meter" },
+    },
+    "process_list": [
+        {
+            "name": "metering",
+            "control_period_multiplier": 1,
+            "block_instances": [
+                {
+                    "name": "flow_rate",
+                    "type_id": "pulse_rate",
+                    "is_wasm": true,
+                    // X1.count: the device's pulse counter of input X1
+                    "port_binding": {
+                        "a": [{ "name": "X1.count" }],
+                        "y": [{ "name": "flow_pulses" }],
+                    },
+                    "param_binding": {
+                        "window": [{ "name": "rate_window" }],
+                    },
+                },
+            ],
+        },
+    ],
+}
