@@ -22,6 +22,13 @@ description = "SDK for MicroRTU"
 std = ["dep:micrortu_build_utils"]
 # Forwards feature, impls `Sync` for allocator and uses `log` crate.
 micrortu_sdk_internal = ["ie_representation_derive/micrortu_sdk_internal"]
+# Compile out log calls above a level, to save package size. With several of
+# them the most restrictive wins. See `micrortu_sdk::log`.
+log_max_level_off = []
+log_max_level_error = []
+log_max_level_warn = []
+log_max_level_info = []
+log_max_level_debug = []
 
 [workspace.dependencies]
 zerocopy = { version = "0.8.25", features = ["derive"], default-features = false }
@@ -55,7 +62,7 @@ members = [
   "./micrortu_build_utils",
   "./ie_representation_derive",
 ]
-exclude = ["./template"]
+exclude = ["./template", "./examples"]
 resolver = "2"
 
 [dependencies]
@@ -69,6 +76,7 @@ ufmt = "0.2.0"
 
 [dev-dependencies]
 static_cell = "1.1.0"
+zerocopy.workspace = true
 
 [workspace.lints]
 

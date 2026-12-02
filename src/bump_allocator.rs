@@ -1,3 +1,9 @@
+//! A bump allocator over a buffer you provide.
+//!
+//! Blocks need not use it directly: [`alloc`](crate::alloc) allocates their
+//! state from the free memory of the wasm instance, and works in host tests.
+//! `BumpAllocator` remains for crates that manage their own buffer.
+
 use core::{cell::RefCell, mem, mem::MaybeUninit, ptr};
 
 #[repr(C)]
@@ -7,11 +13,16 @@ union SliceOrEmpty {
     empty: [usize; 2],
 }
 
+/// Hands out memory from a buffer, front to back, never freeing it.
+///
+/// It is `Sync` on wasm32 only, which is single-threaded: a `static` of it
+/// doesn't compile in host tests. Prefer [`alloc`](crate::alloc).
 pub struct BumpAllocator {
     buffer: RefCell<SliceOrEmpty>,
 }
 
 #[derive(Clone, Copy, Default, Eq, PartialEq)]
+/// The buffer of a [`BumpAllocator`] is exhausted.
 pub struct AllocError;
 
 // Safety: BumpAllocator is not Sync, but wasm is single-threaded
@@ -20,18 +31,27 @@ unsafe impl Sync for BumpAllocator {}
 
 impl BumpAllocator {
     #[must_use]
+    /// An allocator without a buffer: every allocation fails until
+    /// [`Self::replace_buffer`] gives it one.
     pub const fn new() -> Self {
         // Non-zero pointer
         let buffer = RefCell::new(SliceOrEmpty { empty: [1, 0] });
         Self { buffer }
     }
 
+    /// Allocates from `buffer` from now on and returns the unused rest of
+    /// the previous buffer.
     pub fn replace_buffer(&self, buffer: &'static mut [u8]) -> &'static mut [u8] {
         let mut borrow_mut = self.get_refcell().borrow_mut();
         mem::replace(&mut *borrow_mut, buffer)
     }
 
     #[inline(always)]
+    /// Moves `value` into the buffer.
+    ///
+    /// # Panics
+    ///
+    /// If the buffer is exhausted.
     pub fn alloc<'a, T>(&self, value: T) -> &'a mut T {
         match self.try_alloc(value) {
             Ok(buffer) => buffer,
@@ -40,11 +60,13 @@ impl BumpAllocator {
     }
 
     #[inline(always)]
+    /// Moves `value` into the buffer, if it fits.
     pub fn try_alloc<'a, T>(&self, value: T) -> Result<&'a mut T, AllocError> {
         self.try_alloc_uninit().map(|u| u.write(value))
     }
 
     #[inline(always)]
+    /// Reserves room for a `T` in the buffer, if it fits.
     pub fn try_alloc_uninit<'a, T>(&self) -> Result<&'a mut MaybeUninit<T>, AllocError> {
         let size = size_of::<T>();
         let align = align_of::<T>();

@@ -1,6 +1,8 @@
 use ie_base::IEBuf;
 use wasm_global_shared_data::ParseError;
 
+/// Counts the valid elements of a port. Not used by the SDK's macros; kept
+/// for compatibility.
 pub fn parse_port<T>(
     source: &[IEBuf],
     is_optional: bool,

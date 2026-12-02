@@ -13,8 +13,12 @@ assert_eq!(result, vec![1]);
 assert_eq!(trap, Err(2));
 ```
 */
+/// Stops an iterator of `Result`s at the first error, keeping it aside.
 pub trait TrapErrExt: Sized + Iterator {
+    /// The error type.
     type Trap;
+    /// Yields the `Ok` values until the first `Err`, which it stores in
+    /// `trap`.
     fn trap_err(self, trap: &mut Result<(), Self::Trap>) -> TrapErrIter<'_, Self, Self::Trap>;
 }
 
@@ -32,6 +36,7 @@ where
     }
 }
 
+/// The iterator of [`TrapErrExt::trap_err`].
 pub struct TrapErrIter<'a, It, Trap: 'a> {
     iter: Option<It>,
     trap: &'a mut Result<(), Trap>,
